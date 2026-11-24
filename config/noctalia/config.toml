@@ -37,7 +37,7 @@ key_source = "secret-service"
 # to white and vanishes over light windows. An outline is the only bar-scoped
 # color control, so give the floating bar a visible edge.
 [bar.bar]
-border = "outline"
+border = "outline_variant"
 border_width = 1.0
 
 [theme]
