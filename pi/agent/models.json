@@ -29,9 +29,15 @@
             "max": "max"
           },
           "input": ["text", "image"],
-          "cost": { "input": 0.057, "output": 0.505, "cacheRead": 0.005, "cacheWrite": 0 },
+          "cost": {
+            "input": 0.057,
+            "output": 0.505,
+            "cacheRead": 0.005,
+            "cacheWrite": 0
+          },
           "contextWindow": 1048576,
-          "maxTokens": 393216
+          "maxTokens": 393216,
+          "samplingParams": { "temperature": 1.0, "top_p": 0.95 }
         }
       ]
     },
@@ -44,8 +50,7 @@
         "gpt-5.6-terra": { "contextWindow": 1050000 },
         "gpt-6-astra": { "contextWindow": 1050000 },
         "gpt-6-luna": { "contextWindow": 1050000 },
-        "gpt-6-sol": { "contextWindow": 1050000 },
-        "gpt-6.1-sol": { "contextWindow": 1050000 },
+        "gpt-6.2-sol": { "contextWindow": 1050000 },
         "gpt-6.1-terra": { "contextWindow": 1050000 }
       }
     }
