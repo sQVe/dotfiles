@@ -1,62 +1,66 @@
 {
-  "profiles": {
-    "default": {
-      "model": "claude-bridge/claude-opus-5-5",
-      "thinking": "medium"
+  "roles": {
+    "lead": {
+      "model": "morph/morph-dsv41flash-1017"
     },
-    "scout": {
-      "model": "openai/gpt-6.1-sol",
-      "thinking": "medium",
-      "route": {
-        "classifier": "typesafe/jev-latest",
-        "question": "How wide is this scout brief?",
-        "labels": {
-          "narrow": {
-            "criterion": "A question answered by reading the repository or running local commands: where something is defined, which files use it, what a file, config, or command says, how a code path flows, or what a module does. It may span many files, but it asks for facts, not a recommendation.",
-            "model": "morph/morph-dsv41flash-1017",
-            "thinking": "high"
-          },
-          "wide": {
-            "criterion": "A brief that needs judgment: an unknown root cause, a reproduction, research on the web, a review or audit, or a question that asks for a recommendation.",
-            "model": "openai/gpt-6.1-sol",
-            "thinking": "high"
-          }
+    "architect": {
+      "model": "claude-bridge/claude-opus-5-5",
+      "profiles": {
+        "scout": {
+          "model": "openai/gpt-6.2-sol"
         }
       }
-    },
-    "reviewer": {
-      "model": "openai/gpt-6.1-sol",
-      "thinking": "high"
-    },
-    "checker": {
+    }
+  },
+  "profiles": {
+    "default": {
       "model": "morph/morph-dsv41flash-1017",
       "thinking": "high"
-    },
-    "qa": {
-      "model": "openai/gpt-6.1-terra"
     },
     "browser": {
       "model": "morph/morph-dsv41flash-1017",
       "thinking": "low"
     },
+    "checker": {
+      "model": "openai/gpt-6.2-sol",
+      "thinking": "high"
+    },
+    "qa": {
+      "model": "morph/morph-dsv41flash-1017",
+      "thinking": "high"
+    },
+    "reviewer": {
+      "model": "openai/gpt-6.2-sol",
+      "thinking": "high"
+    },
+    "scout": {
+      "model": "morph/morph-dsv41flash-1017",
+      "thinking": "high"
+    },
     "worker": {
-      "model": "claude-bridge/claude-opus-5-5",
-      "route": {
-        "classifier": "typesafe/jev-latest",
-        "question": "How much design does this worker brief leave open?",
-        "labels": {
-          "contained": {
-            "criterion": "The brief names what to change and how: a rename, a config or text edit, a fix whose cause is already known, or a change that copies an existing pattern in the repository. Any tests follow existing tests closely.",
-            "model": "morph/morph-dsv41flash-1017",
-            "thinking": "high"
-          },
-          "involved": {
-            "criterion": "The brief leaves choices to the worker: an unknown root cause, a change across several modules or a shared interface, new tests to design, state, concurrency, or data migration, or acceptance criteria that do not say how to meet them.",
-            "model": "claude-bridge/claude-opus-5-5"
-          }
-        }
-      }
+      "model": "morph/morph-dsv41flash-1017",
+      "thinking": "high"
     }
+  },
+  "questionGate": {
+    "classifier": "typesafe/jev-latest",
+    "panel": [
+      "claude-bridge/claude-opus-5-5",
+      "morph/morph-dsv41flash-1017",
+      "openai/gpt-6.2-sol"
+    ]
+  },
+  "browser": {
+    "loginCommand": "google-chrome-stable --profile-directory=\"Agent profile\""
+  },
+  "fullCheck": {
+    "repositories": {
+      "sQVe/tau": { "lockScope": "repository" },
+      "hups-co/platform": { "lockScope": "repository" }
+    }
+  },
+  "reviews": {
+    "repositories": {}
   },
   "tracker": {
     "agentTeam": "AI",
@@ -84,6 +88,18 @@
         "team": "ME",
         "project": "Mutation"
       },
+      "sQVe/plugga": {
+        "team": "ME",
+        "project": "Plugga"
+      },
+      "sQVe/ruta": {
+        "team": "ME",
+        "project": "Ruta"
+      },
+      "sQVe/stomme": {
+        "team": "ME",
+        "project": "Stomme"
+      },
       "sQVe/tau": {
         "team": "ME",
         "project": "Tau"
@@ -91,109 +107,6 @@
       "sQVe/tikk": {
         "team": "ME",
         "project": "Tikk"
-      },
-      "sQVe/ruta": {
-        "team": "ME",
-        "project": "Ruta"
-      },
-      "sQVe/plugga": {
-        "team": "ME",
-        "project": "Plugga"
-      }
-    }
-  },
-  "browser": {
-    "loginCommand": "google-chrome-stable --profile-directory=\"Agent profile\""
-  },
-  "reviews": {
-    "repositories": {
-      "hups-co/platform": {
-        "bots": [
-          {
-            "login": "chatgpt-codex-connector",
-            "comment": "@codex review"
-          }
-        ]
-      },
-      "sQVe/greppa": {
-        "bots": [
-          {
-            "login": "chatgpt-codex-connector",
-            "comment": "@codex review"
-          }
-        ]
-      },
-      "sQVe/grove": {
-        "bots": [
-          {
-            "login": "chatgpt-codex-connector",
-            "comment": "@codex review"
-          }
-        ]
-      },
-      "sQVe/koja": {
-        "bots": [
-          {
-            "login": "chatgpt-codex-connector",
-            "comment": "@codex review"
-          }
-        ]
-      },
-      "sQVe/mergit": {
-        "bots": [
-          {
-            "login": "chatgpt-codex-connector",
-            "comment": "@codex review"
-          }
-        ]
-      },
-      "sQVe/mutation": {
-        "bots": [
-          {
-            "login": "chatgpt-codex-connector",
-            "comment": "@codex review"
-          }
-        ]
-      },
-      "sQVe/seam": {
-        "bots": [
-          {
-            "login": "chatgpt-codex-connector",
-            "comment": "@codex review"
-          }
-        ]
-      },
-      "sQVe/tau": {
-        "bots": [
-          {
-            "login": "chatgpt-codex-connector",
-            "comment": "@codex review"
-          }
-        ]
-      },
-      "sQVe/tikk": {
-        "bots": [
-          {
-            "login": "chatgpt-codex-connector",
-            "comment": "@codex review"
-          }
-        ]
-      },
-      "sQVe/ruta": {
-        "bots": [
-          {
-            "login": "chatgpt-codex-connector",
-            "comment": "@codex review"
-          }
-        ]
-      },
-      "sQVe/plugga": {
-        "bots": [
-          {
-            "login": "chatgpt-codex-connector",
-            "comment": "@codex review"
-          }
-        ]
       }
     }
   }
