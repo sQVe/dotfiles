@@ -45,18 +45,45 @@
   "questionGate": {
     "classifier": "typesafe/jev-latest",
     "panel": [
-      "claude-bridge/claude-opus-5-5",
       "morph/morph-dsv41flash-1017",
-      "openai/gpt-6.2-sol"
-    ]
+      "openai/gpt-6.2-sol",
+      "openai/gpt-6.2-astra"
+    ],
+    "shadow": {
+      "variant": "classifier",
+      "cutoff": 0.65
+    },
+    "decide": true
   },
   "browser": {
     "loginCommand": "google-chrome-stable --profile-directory=\"Agent profile\""
   },
   "fullCheck": {
     "repositories": {
-      "sQVe/tau": { "lockScope": "repository" },
-      "hups-co/platform": { "lockScope": "repository" }
+      "hups-co/platform": {
+        "lockScope": "repository"
+      },
+      "sQVe/greppa": {
+        "lockScope": "repository"
+      },
+      "sQVe/koja": {
+        "lockScope": "repository"
+      },
+      "sQVe/plugga": {
+        "lockScope": "repository"
+      },
+      "sQVe/ruta": {
+        "lockScope": "repository"
+      },
+      "sQVe/stomme": {
+        "lockScope": "repository"
+      },
+      "sQVe/tau": {
+        "lockScope": "repository"
+      },
+      "sQVe/tikk": {
+        "lockScope": "repository"
+      }
     }
   },
   "reviews": {
@@ -65,8 +92,21 @@
   "tracker": {
     "agentTeam": "AI",
     "repositories": {
+      "hups-co/bullerbyn": {
+        "team": "TMS",
+        "project": "Bullerbyn"
+      },
+      "hups-co/hulda": {
+        "team": "TMS",
+        "project": "Hulda"
+      },
+      "hups-co/nangijala": {
+        "team": "TMS",
+        "project": "Nangijala"
+      },
       "hups-co/platform": {
-        "team": "TMS"
+        "team": "TMS",
+        "project": "Platform"
       },
       "sQVe/greppa": {
         "team": "ME",
