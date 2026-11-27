@@ -76,14 +76,17 @@ pre_action_fade_seconds = 15.0
 
 [idle.behavior.lock]
 enabled = true
+action = "lock"
 timeout = 300.0
 
 [idle.behavior.screen-off]
 enabled = true
+action = "screen_off"
 timeout = 600.0
 
 [idle.behavior.lock-and-suspend]
 enabled = false
+action = "lock_and_suspend"
 
 [lockscreen]
 enabled = true
@@ -247,6 +250,11 @@ font_family = "Maple Mono"
 [widget.ram]
 type = "sysmon"
 stat = "ram_pct"
+font_family = "Maple Mono"
+
+[widget.swap]
+type = "sysmon"
+stat = "swap_pct"
 font_family = "Maple Mono"
 
 [widget.temp]
