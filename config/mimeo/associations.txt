@@ -10,7 +10,8 @@ google-chrome-stable --new-window %U
   ^https?:\/\/(.*\.)?vanta\.com
   ^https?:\/\/(docs|drive|jamboard|meet)\.google\.com
   ^https?:\/\/dev.azure.com
-  ^https?:\/\/localhost
+  ^https?:\/\/([^\/?#]*\.)?localhost(:\d+)?([\/?#]|$)
+  ^https?:\/\/(127(\.\d{1,3}){3}|0\.0\.0\.0|\[::1\])(:\d+)?([\/?#]|$)
   ^https?:\/\/outlook.office.com
   ^https?:\/\/teams\.microsoft\.com
   ^/tmp/.*eval.*\.html$
@@ -28,3 +29,6 @@ swayimg-url %U
 
 qutebrowser %F
   ^www\..+?\.\w+
+
+qutebrowser --untrusted-args %U
+  (?i)^https?:\/\/

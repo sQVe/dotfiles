@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Mimeo browser
+Comment=Open web links with the browser that Mimeo associations choose
+Exec=mimeo %U
+NoDisplay=true
+MimeType=x-scheme-handler/http;x-scheme-handler/https;
