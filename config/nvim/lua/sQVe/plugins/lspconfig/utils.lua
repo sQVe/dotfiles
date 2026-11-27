@@ -129,7 +129,10 @@ end
 M.setup_copilot_commands = function(client, bufnr)
   client:request('checkStatus', { localChecksOnly = false }, function(_, result)
     if result and result.status == 'NotSignedIn' then
-      vim.notify('Copilot is not signed in. Run :CopilotSignIn', vim.log.levels.WARN)
+      vim.notify(
+        'Copilot is not signed in. Run :CopilotSignIn',
+        vim.log.levels.WARN
+      )
     end
   end, bufnr)
 
@@ -155,7 +158,9 @@ M.setup_copilot_commands = function(client, bufnr)
         vim.notify(err.message, vim.log.levels.ERROR)
         return
       end
-      vim.notify(result.status == 'NotSignedIn' and 'Signed out' or vim.inspect(result))
+      vim.notify(
+        result.status == 'NotSignedIn' and 'Signed out' or vim.inspect(result)
+      )
     end, bufnr)
   end, {})
 end
