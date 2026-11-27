@@ -140,3 +140,4 @@ bundler
 aws
 timestamp
 seldomly
+sentry/!
