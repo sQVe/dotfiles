@@ -45,6 +45,9 @@ local M = {
     -- marksman,
     'markdown',
 
+    -- nil_ls
+    'nix',
+
     -- rust_analyzer
     'rust',
 
@@ -218,6 +221,11 @@ M.config = function()
     capabilities = capabilities,
   })
 
+  vim.lsp.config('nil_ls', {
+    on_attach = on_attach,
+    capabilities = capabilities,
+  })
+
   vim.lsp.config('rust_analyzer', {
     on_attach = function(client, bufnr)
       on_attach(client, bufnr)
@@ -264,6 +272,7 @@ M.config = function()
     'jsonls',
     'lua_ls',
     'marksman',
+    'nil_ls',
     'rust_analyzer',
     'tsc',
     'yamlls',

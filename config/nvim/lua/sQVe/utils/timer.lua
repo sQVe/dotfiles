@@ -5,12 +5,18 @@
 local M = {}
 
 M.debounce = function(ms, fn)
-  local timer = vim.uv.new_timer()
+  local timer
 
   return function(...)
     local argv = { ... }
+
+    if timer == nil then
+      timer = vim.uv.new_timer()
+    end
+
     timer:start(ms, 0, function()
-      timer:stop()
+      timer:close()
+      timer = nil
       vim.schedule_wrap(fn)(unpack(argv))
     end)
   end

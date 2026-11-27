@@ -45,7 +45,9 @@ local function get_js_linters()
 end
 
 local function get_linters(filetype)
-  if vim.tbl_contains({ 'gdscript', 'go', 'sh', 'yaml.github' }, filetype) then
+  if
+    vim.tbl_contains({ 'gdscript', 'go', 'nix', 'sh', 'yaml.github' }, filetype)
+  then
     return nil
   end
 
@@ -68,6 +70,40 @@ local function get_linters(filetype)
   return {}
 end
 
+local pending_lints = {}
+
+local function lint_buffer(bufnr)
+  if not vim.api.nvim_buf_is_valid(bufnr) then
+    pending_lints[bufnr] = nil
+    return
+  end
+
+  vim.api.nvim_buf_call(bufnr, function()
+    local linters = get_linters(vim.bo[bufnr].filetype)
+
+    if linters == nil then
+      require('lint').try_lint()
+    elseif #linters > 0 then
+      require('lint').try_lint(linters)
+    end
+  end)
+
+  pending_lints[bufnr] = nil
+end
+
+local function schedule_lint(bufnr)
+  local debounced = pending_lints[bufnr]
+
+  if debounced == nil then
+    debounced = timer.debounce(200, function()
+      lint_buffer(bufnr)
+    end)
+    pending_lints[bufnr] = debounced
+  end
+
+  debounced()
+end
+
 local M = {
   'mfussenegger/nvim-lint',
   ft = {
@@ -85,6 +121,9 @@ local M = {
 
     -- selene,
     'lua',
+
+    -- statix.
+    'nix',
 
     -- shellcheck.
     'sh',
@@ -108,6 +147,7 @@ M.config = function()
     javascript = { 'oxlint', 'eslint' },
     javascriptreact = { 'oxlint', 'eslint' },
     lua = { 'selene' },
+    nix = { 'statix' },
     sh = { 'shellcheck' },
     ['yaml.github'] = { 'actionlint' },
     typescript = { 'oxlint', 'eslint' },
@@ -116,15 +156,9 @@ M.config = function()
 
   autocmd({ 'BufWritePost', 'BufReadPost', 'InsertLeave' }, {
     group = 'Lint',
-    callback = timer.debounce(200, function()
-      local linters = get_linters(vim.bo.filetype)
-
-      if linters == nil then
-        require('lint').try_lint()
-      elseif #linters > 0 then
-        require('lint').try_lint(linters)
-      end
-    end),
+    callback = function(args)
+      schedule_lint(args.buf)
+    end,
   })
 end
 
