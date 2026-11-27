@@ -15,7 +15,7 @@
   "editorPaddingX": 0,
   "enableInstallTelemetry": false,
   "enableSkillCommands": false,
-  "lastChangelogVersion": "1.6.0",
+  "lastChangelogVersion": "1.6.1",
   "markdown": {
     "mermaid": "streaming"
   },
@@ -53,7 +53,7 @@
   },
   "deviceId": "5fa86e26-2010-41f4-af99-458f2a2a9adc",
   "extensionChangelogVersions": {
-    "{\"source\":\"/home/sqve/code/personal/tau/main\",\"scope\":\"user\"}": "1.2.0",
+    "{\"source\":\"/home/sqve/code/personal/tau/main\",\"scope\":\"user\"}": "1.5.0",
     "{\"source\":\"git:github.com/elidickinson/pi-claude-bridge\",\"scope\":\"user\"}": "0.13.0",
     "{\"source\":\"..\",\"scope\":\"project\"}": "1.2.0",
     "{\"source\":\"/home/sqve/code/personal/tau/me-1367\",\"scope\":\"project\"}": "1.1.0",
@@ -74,7 +74,8 @@
     "{\"source\":\"/home/sqve/code/personal/tau/me-1653/.tau/scout-copy\",\"scope\":\"project\"}": "1.2.0",
     "{\"source\":\"/home/sqve/code/personal/tau/subagent-intermediate-evidence\",\"scope\":\"project\"}": "1.2.0",
     "{\"source\":\"/home/sqve/code/personal/tau/me-1616\",\"scope\":\"project\"}": "1.2.0",
-    "{\"source\":\"/home/sqve/code/personal/tau/todo-ui\",\"scope\":\"project\"}": "1.2.0"
+    "{\"source\":\"/home/sqve/code/personal/tau/todo-ui\",\"scope\":\"project\"}": "1.2.0",
+    "{\"source\":\"/home/sqve/code/personal/tau/me-1936\",\"scope\":\"project\"}": "1.2.0"
   },
   "compaction": {
     "reserveTokens": 100000,
