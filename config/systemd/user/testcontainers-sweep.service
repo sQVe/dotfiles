@@ -1,0 +1,13 @@
+[Unit]
+Description=Remove Testcontainers containers older than 2 hours
+After=docker.service
+ConditionPathExists=%t/docker.sock
+
+[Service]
+Type=oneshot
+Environment=DOCKER_HOST=unix://%t/docker.sock
+ExecStart=/usr/bin/bash %h/.config/systemd/user/testcontainers-sweep.sh
+SyslogIdentifier=testcontainers-sweep
+TimeoutStartSec=10min
+Nice=19
+IOSchedulingClass=idle

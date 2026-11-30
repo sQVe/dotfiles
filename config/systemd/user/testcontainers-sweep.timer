@@ -1,0 +1,9 @@
+[Unit]
+Description=Remove Testcontainers containers older than 2 hours timer
+
+[Timer]
+OnBootSec=10min
+OnUnitActiveSec=30min
+
+[Install]
+WantedBy=timers.target
