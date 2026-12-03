@@ -82,6 +82,9 @@ fi
 # Load Zim.
 source "${ZIM_HOME}/init.zsh"
 
+# Run zimfw in a clean shell so global aliases (V, F, CP) don't break zcompile.
+zimfw() { command zsh "${ZIM_HOME}/zimfw.zsh" "$@" }
+
 # Load Powerlevel10k configuration.
 source "${XDG_CONFIG_HOME}/zsh/p10k.config.zsh"
 
@@ -194,7 +197,9 @@ function zvm_after_init() {
   bindkey '^F' fzf-file-widget
   bindkey '^G' fzf-cd-widget
   bindkey '^R' atuin-search-viins
-  bindkey '?' self-atuin-ai-question-mark
+  if (( ${+widgets[self-atuin-ai-question-mark]} )); then
+    bindkey '?' self-atuin-ai-question-mark
+  fi
 
   autopair-init
   bindkey '^ ' autosuggest-accept
