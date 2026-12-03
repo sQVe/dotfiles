@@ -140,5 +140,6 @@ x-scheme-handler/openhuman=OpenHuman-handler.desktop;
 x-scheme-handler/slack=slack.desktop
 x-scheme-handler/claude=com.anthropic.Claude.desktop
 x-scheme-handler/codex=chatgpt.desktop
+x-scheme-handler/t3code=com.t3tools.T3Code.desktop
 
 [Added Associations]
