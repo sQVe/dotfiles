@@ -1,7 +1,7 @@
 {
   "roles": {
     "lead": {
-      "model": "morph/morph-dsv41flash-1017"
+      "model": "claude-bridge/claude-opus-5-5"
     },
     "architect": {
       "model": "claude-bridge/claude-opus-5-5",
@@ -14,19 +14,19 @@
   },
   "profiles": {
     "default": {
-      "model": "morph/morph-dsv41flash-1017",
+      "model": "claude-bridge/claude-opus-5-5",
       "thinking": "high"
     },
     "browser": {
-      "model": "morph/morph-dsv41flash-1017",
+      "model": "openai/gpt-6.1-terra",
       "thinking": "low"
     },
     "checker": {
-      "model": "openai/gpt-6.2-sol",
+      "model": "morph/morph-dsv41flash-1017",
       "thinking": "high"
     },
     "qa": {
-      "model": "morph/morph-dsv41flash-1017",
+      "model": "openai/gpt-6.1-terra",
       "thinking": "high"
     },
     "reviewer": {
@@ -41,19 +41,6 @@
       "model": "morph/morph-dsv41flash-1017",
       "thinking": "high"
     }
-  },
-  "questionGate": {
-    "classifier": "typesafe/jev-latest",
-    "panel": [
-      "morph/morph-dsv41flash-1017",
-      "openai/gpt-6.2-sol",
-      "openai/gpt-6.2-astra"
-    ],
-    "shadow": {
-      "variant": "classifier",
-      "cutoff": 0.65
-    },
-    "decide": true
   },
   "browser": {
     "loginCommand": "google-chrome-stable --profile-directory=\"Agent profile\""

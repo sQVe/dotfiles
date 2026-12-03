@@ -5,9 +5,9 @@
     "baseDelayMs": 2000,
     "maxAgentDelayMs": 30000
   },
-  "defaultModel": "morph-dsv41flash-1017",
+  "defaultModel": "claude-opus-5-5",
   "defaultProjectTrust": "always",
-  "defaultProvider": "morph",
+  "defaultProvider": "claude-bridge",
   "defaultThinkingLevel": "medium",
   "defaultTools": [
     "+codemode"
@@ -15,12 +15,11 @@
   "editorPaddingX": 0,
   "enableInstallTelemetry": false,
   "enableSkillCommands": false,
-  "lastChangelogVersion": "1.6.1",
+  "lastChangelogVersion": "1.7.0",
   "markdown": {
     "mermaid": "streaming"
   },
   "packages": [
-    "/home/sqve/code/personal/tau/main",
     "git:github.com/elidickinson/pi-claude-bridge"
   ],
   "quietStartup": true,
@@ -28,7 +27,7 @@
   "transport": "auto",
   "treeFilterMode": "default",
   "tuiMode": "regular",
-  "hideThinkingBlock": false,
+  "hideThinkingBlock": true,
   "enabledModels": [
     "claude-bridge/claude-fable-5-2",
     "claude-bridge/claude-opus-5-5",
@@ -53,8 +52,8 @@
   },
   "deviceId": "5fa86e26-2010-41f4-af99-458f2a2a9adc",
   "extensionChangelogVersions": {
-    "{\"source\":\"/home/sqve/code/personal/tau/main\",\"scope\":\"user\"}": "1.5.0",
-    "{\"source\":\"git:github.com/elidickinson/pi-claude-bridge\",\"scope\":\"user\"}": "0.13.0",
+    "{\"source\":\"/home/sqve/code/personal/tau/main\",\"scope\":\"user\"}": "1.6.20",
+    "{\"source\":\"git:github.com/elidickinson/pi-claude-bridge\",\"scope\":\"user\"}": "0.13.1",
     "{\"source\":\"..\",\"scope\":\"project\"}": "1.2.0",
     "{\"source\":\"/home/sqve/code/personal/tau/me-1367\",\"scope\":\"project\"}": "1.1.0",
     "{\"source\":\"/home/sqve/code/personal/tau/me-1376\",\"scope\":\"project\"}": "1.1.0",
