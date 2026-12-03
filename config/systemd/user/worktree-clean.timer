@@ -1,0 +1,10 @@
+[Unit]
+Description=Remove merged worktrees and strip build output from idle ones timer
+
+[Timer]
+OnCalendar=Sun 12:00
+Persistent=true
+RandomizedDelaySec=1h
+
+[Install]
+WantedBy=timers.target

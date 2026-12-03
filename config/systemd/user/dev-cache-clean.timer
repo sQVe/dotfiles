@@ -1,0 +1,10 @@
+[Unit]
+Description=Trim AUR build output and package manager caches timer
+
+[Timer]
+OnCalendar=monthly
+Persistent=true
+RandomizedDelaySec=1h
+
+[Install]
+WantedBy=timers.target

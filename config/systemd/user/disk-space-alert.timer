@@ -1,0 +1,9 @@
+[Unit]
+Description=Warn when the root file system is nearly full timer
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=1h
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,10 @@
+[Unit]
+Description=Trim AUR build output and package manager caches
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/bash %h/.config/systemd/user/dev-cache-clean.sh
+SyslogIdentifier=dev-cache-clean
+TimeoutStartSec=30min
+Nice=19
+IOSchedulingClass=idle

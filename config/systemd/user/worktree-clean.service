@@ -1,0 +1,10 @@
+[Unit]
+Description=Remove merged worktrees and strip build output from idle ones
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/bash %h/.config/systemd/user/worktree-clean.sh --dry-run
+SyslogIdentifier=worktree-clean
+TimeoutStartSec=1h
+Nice=19
+IOSchedulingClass=idle
