@@ -243,9 +243,22 @@ M.config = function()
     },
   })
 
+  -- Start the Effect-patched TypeScript when the workspace root installs
+  -- @effect/tsgo, since stock tsc ignores the @effect/language-service plugin.
+  local default_tsc_cmd = vim.lsp.config.tsc.cmd
+
   vim.lsp.config('tsc', {
     on_attach = on_attach,
     capabilities = capabilities,
+    cmd = function(dispatchers, config)
+      local effect_tsgo = vim.fs.joinpath(config.root_dir, 'node_modules/.bin/effect-tsgo')
+
+      if vim.fn.executable(effect_tsgo) ~= 1 then
+        return default_tsc_cmd(dispatchers, config)
+      end
+
+      return vim.lsp.rpc.start({ effect_tsgo, 'tsc', '--lsp', '--stdio' }, dispatchers)
+    end,
   })
 
   vim.lsp.config('yamlls', {
