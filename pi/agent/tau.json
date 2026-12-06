@@ -50,25 +50,16 @@
       "hups-co/platform": {
         "lockScope": "repository"
       },
-      "sQVe/greppa": {
-        "lockScope": "repository"
-      },
       "sQVe/koja": {
         "lockScope": "repository"
       },
       "sQVe/plugga": {
         "lockScope": "repository"
       },
-      "sQVe/ruta": {
-        "lockScope": "repository"
-      },
       "sQVe/stomme": {
         "lockScope": "repository"
       },
       "sQVe/tau": {
-        "lockScope": "repository"
-      },
-      "sQVe/tikk": {
         "lockScope": "repository"
       }
     }
@@ -95,10 +86,6 @@
         "team": "TMS",
         "project": "Platform"
       },
-      "sQVe/greppa": {
-        "team": "ME",
-        "project": "Greppa"
-      },
       "sQVe/grove": {
         "team": "ME",
         "project": "Grove"
@@ -119,9 +106,9 @@
         "team": "ME",
         "project": "Plugga"
       },
-      "sQVe/ruta": {
+      "sQVe/secondbench": {
         "team": "ME",
-        "project": "Ruta"
+        "project": "Secondbench"
       },
       "sQVe/stomme": {
         "team": "ME",
@@ -130,10 +117,6 @@
       "sQVe/tau": {
         "team": "ME",
         "project": "Tau"
-      },
-      "sQVe/tikk": {
-        "team": "ME",
-        "project": "Tikk"
       }
     }
   }
