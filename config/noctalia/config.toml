@@ -264,12 +264,12 @@ font_family = "Maple Mono"
 
 [widget.ai_claude]
 type = "sqve/ai-usage:bar"
-vendor = "anthropic"
+vendor = "anthropic,anthropic@work"
 window = "weekly"
 
 [widget.ai_codex]
 type = "sqve/ai-usage:bar"
-vendor = "openai"
+vendor = "openai,openai@work"
 window = "weekly"
 
 [widget.spacer_a]

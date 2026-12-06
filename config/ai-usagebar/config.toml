@@ -1,0 +1,10 @@
+# Second logins alongside the default ~/.claude and ~/.codex ones. They report
+# as "anthropic@work" and "openai@work".
+
+[[anthropic.accounts]]
+label = "work"
+credentials_path = "~/.claude_work/.credentials.json"
+
+[[openai.accounts]]
+label = "work"
+codex_auth_path = "~/.codex_work/auth.json"
