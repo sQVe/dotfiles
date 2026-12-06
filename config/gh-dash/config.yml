@@ -13,7 +13,7 @@ prSections:
     filters: >-
       is:open draft:false
       repo:hups-co/platform repo:sQVe/tau repo:sQVe/zeta repo:sQVe/koja repo:sQVe/koja-mux repo:sQVe/seam
-      repo:sQVe/grove
+      repo:sQVe/grove repo:sQVe/secondbench
       -author:@me -author:app/dependabot -author:app/renovate -author:app/github-actions
   - title: inbound
     filters: >-
@@ -43,7 +43,7 @@ notificationsSections:
   - title: active
     filters: >-
       repo:hups-co/platform repo:sQVe/tau repo:sQVe/zeta repo:sQVe/koja repo:sQVe/koja-mux repo:sQVe/seam
-      repo:sQVe/grove
+      repo:sQVe/grove repo:sQVe/secondbench
   - title: all
     filters: ''
 
