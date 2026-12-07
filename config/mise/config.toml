@@ -1,0 +1,23 @@
+[tools]
+node = "24"
+
+"aqua:biomejs/biome" = "latest"
+"aqua:openai/codex" = "latest"
+"github:github/copilot-language-server-release" = "latest"
+
+"npm:@alibaba-group/open-code-review" = "latest"
+"npm:@anthropic-ai/sandbox-runtime" = "latest"
+"npm:@higgsfield/cli" = { version = "latest", allow_builds = ["@higgsfield/cli"] }
+"npm:agent-browser" = "latest"
+"npm:bash-language-server" = "latest"
+"npm:colorally" = { version = "latest", allow_low_downloads = true }
+"npm:css-variables-language-server" = { version = "latest", allow_low_downloads = true }
+"npm:neovim" = "latest"
+"npm:playwright" = "latest"
+"npm:prettier" = "latest"
+"npm:serve" = "latest"
+"npm:ts-node" = "latest"
+"npm:typescript" = "latest"
+"npm:typescript-language-server" = "latest"
+"npm:vscode-langservers-extracted" = "latest"
+"npm:yaml-language-server" = "latest"

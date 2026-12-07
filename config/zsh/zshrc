@@ -179,12 +179,6 @@ function man {
   _colorize $0 "$@"
 }
 
-# Disable nvm "use version" check.
-function nvm() {
-  source /usr/share/nvm/nvm.sh --no-use
-  nvm "$@"
-}
-
 # Load keybindings after vi-mode init, ensuring that they will not be
 # overwritten.
 function zvm_after_init() {
