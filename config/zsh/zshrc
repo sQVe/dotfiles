@@ -189,6 +189,9 @@ function dev() {
   fi
 }
 
+# T3 project actions run their dev server through this wrapper when it is set.
+export T3_DEV_WRAPPER=dev
+
 # Colorize man
 function man {
   _colorize $0 "$@"
