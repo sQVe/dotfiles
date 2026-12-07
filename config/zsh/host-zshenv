@@ -1,0 +1,15 @@
+# Linked as ~/.zshenv on hosts without the laptop's pam_env.conf. It sets the
+# folders that file sets there, then loads the shared zshenv.
+
+export XDG_CACHE_HOME="${XDG_CACHE_HOME:-${HOME}/.cache}"
+export XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-${HOME}/.config}"
+export XDG_DATA_HOME="${XDG_DATA_HOME:-${HOME}/.local/share}"
+export XDG_STATE_HOME="${XDG_STATE_HOME:-${HOME}/.local/state}"
+
+export CODE="${HOME}/code"
+export DOTFILES="${HOME}/.dotfiles"
+export SCRIPTS="${HOME}/scripts"
+export ZDOTDIR="${XDG_CONFIG_HOME}/zsh"
+export ZIM_HOME="${XDG_DATA_HOME}/zim"
+
+source "${DOTFILES}/config/zsh/zshenv"

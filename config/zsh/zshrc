@@ -79,6 +79,15 @@ if [[ -r "${XDG_CACHE_HOME}/p10k-instant-prompt-${(%):-%n}.zsh" ]]; then
   source "${XDG_CACHE_HOME}/p10k-instant-prompt-${(%):-%n}.zsh"
 fi
 
+# Install zimfw when it is missing, and rebuild the modules when .zimrc changes.
+if [[ ! -e "${ZIM_HOME}/zimfw.zsh" ]]; then
+  curl -fsSL --create-dirs -o "${ZIM_HOME}/zimfw.zsh" \
+    https://github.com/zimfw/zimfw/releases/latest/download/zimfw.zsh
+fi
+if [[ ! "${ZIM_HOME}/init.zsh" -nt "${ZDOTDIR:-${HOME}}/.zimrc" ]]; then
+  source "${ZIM_HOME}/zimfw.zsh" init
+fi
+
 # Load Zim.
 source "${ZIM_HOME}/init.zsh"
 
@@ -89,18 +98,24 @@ zimfw() { command zsh "${ZIM_HOME}/zimfw.zsh" "$@" }
 source "${XDG_CONFIG_HOME}/zsh/p10k.config.zsh"
 
 # Completion.
-source /usr/share/fzf/completion.zsh
-source <(carapace _carapace)
-eval "$(atuin init zsh)"
-eval "$(br completion zsh 2>/dev/null)"
-eval "$(grove completion zsh)"
-eval "$(grove switch shell-init)"
-eval "$(zoxide init zsh)"
+# Each tool is optional, so a host without it still gets a working shell.
+(( $+commands[carapace] )) && source <(carapace _carapace)
+(( $+commands[atuin] )) && eval "$(atuin init zsh)"
+(( $+commands[br] )) && eval "$(br completion zsh 2>/dev/null)"
+if (( $+commands[grove] )); then
+  eval "$(grove completion zsh)"
+  eval "$(grove switch shell-init)"
+fi
+(( $+commands[zoxide] )) && eval "$(zoxide init zsh)"
 
 # pnpm run completion.
-_carapace_pnpm=$_comps[pnpm]
-source /usr/share/zsh/plugins/pnpm-shell-completion/pnpm-shell-completion.zsh
-compdef _pnpm_bridge pnpm
+pnpm_completion=/usr/share/zsh/plugins/pnpm-shell-completion/pnpm-shell-completion.zsh
+if [[ -r "${pnpm_completion}" ]]; then
+  _carapace_pnpm=$_comps[pnpm]
+  source "${pnpm_completion}"
+  compdef _pnpm_bridge pnpm
+fi
+unset pnpm_completion
 
 #  ┏━╸╻ ╻┏┓╻┏━╸╺┳╸╻┏━┓┏┓╻┏━┓
 #  ┣╸ ┃ ┃┃┗┫┃   ┃ ┃┃ ┃┃┗┫┗━┓
@@ -182,7 +197,8 @@ function man {
 # Load keybindings after vi-mode init, ensuring that they will not be
 # overwritten.
 function zvm_after_init() {
-  source /usr/share/fzf/key-bindings.zsh
+  # Loads fzf's completion and key bindings from the binary, on any system.
+  (( $+commands[fzf] )) && source <(fzf --zsh)
 
   # Remove default fzf bindings.
   bindkey -r '^T'
@@ -190,7 +206,9 @@ function zvm_after_init() {
 
   bindkey '^F' fzf-file-widget
   bindkey '^G' fzf-cd-widget
-  bindkey '^R' atuin-search-viins
+  if (( ${+widgets[atuin-search-viins]} )); then
+    bindkey '^R' atuin-search-viins
+  fi
   if (( ${+widgets[self-atuin-ai-question-mark]} )); then
     bindkey '?' self-atuin-ai-question-mark
   fi

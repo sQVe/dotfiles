@@ -16,7 +16,10 @@ export DOCKER_HOST="unix://${XDG_RUNTIME_DIR}/docker.sock"
 # GPG.
 export GPG_TTY="$(tty)"
 export SSH_AGENT_PID=""
-export SSH_AUTH_SOCK="${XDG_RUNTIME_DIR}/gnupg/S.gpg-agent.ssh"
+# Keep a forwarded agent on hosts without the local gpg-agent socket.
+if [[ -S "${XDG_RUNTIME_DIR}/gnupg/S.gpg-agent.ssh" ]]; then
+  export SSH_AUTH_SOCK="${XDG_RUNTIME_DIR}/gnupg/S.gpg-agent.ssh"
+fi
 
 # Dynamically add all dev binary directories.
 dev_bins=("$HOME/dev"/*/bin(N/))
@@ -67,7 +70,7 @@ setopt HIST_FIND_NO_DUPS HIST_IGNORE_DUPS HIST_IGNORE_SPACE HIST_VERIFY SHARE_HI
 export LESS='-R'
 export LESSHISTFILE=-
 export LESSOPEN='| bat --color=always %s'
-export LS_COLORS="$(vivid generate catppuccin-latte-muted)"
+(( $+commands[vivid] )) && export LS_COLORS="$(vivid generate catppuccin-latte-muted)"
 
 # Font rendering.
 export FREETYPE_PROPERTIES="cff:no-stem-darkening=0 autofitter:no-stem-darkening=0"
