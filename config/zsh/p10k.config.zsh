@@ -16,6 +16,7 @@
 
   # The list of segments shown on the left.
   typeset -g POWERLEVEL9K_LEFT_PROMPT_ELEMENTS=(
+    context      # Host name over SSH.
     prompt_char  # Prompt symbol.
   )
 
@@ -61,6 +62,16 @@
   typeset -g POWERLEVEL9K_PROMPT_CHAR_{OK,ERROR}_VICMD_CONTENT_EXPANSION='@'
   # Prompt symbol in visual vi mode.
   typeset -g POWERLEVEL9K_PROMPT_CHAR_{OK,ERROR}_VIVIS_CONTENT_EXPANSION='@'
+
+  # --- context: host name over SSH ---
+  # Show only the host name.
+  typeset -g POWERLEVEL9K_CONTEXT_TEMPLATE='%m'
+  # Host color over SSH.
+  typeset -g POWERLEVEL9K_CONTEXT_{REMOTE,REMOTE_SUDO}_FOREGROUND=5
+  # Host color as root.
+  typeset -g POWERLEVEL9K_CONTEXT_ROOT_FOREGROUND=9
+  # Hide the segment in local sessions.
+  typeset -g POWERLEVEL9K_CONTEXT_{DEFAULT,SUDO}_CONTENT_EXPANSION=
 
   # --- background_jobs: presence of background jobs ---
   # Background jobs color.
