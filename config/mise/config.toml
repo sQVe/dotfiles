@@ -1,5 +1,6 @@
 [tools]
 node = "24"
+pnpm = "12"
 
 "aqua:biomejs/biome" = "latest"
 "aqua:openai/codex" = "latest"

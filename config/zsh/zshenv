@@ -22,16 +22,16 @@ export SSH_AUTH_SOCK="${XDG_RUNTIME_DIR}/gnupg/S.gpg-agent.ssh"
 dev_bins=("$HOME/dev"/*/bin(N/))
 (( $#dev_bins )) && DEV_BINS=${(j.:.)dev_bins}
 
-# Put mise's global node on PATH directly. Shims would add a mise start to
-# every node call. The shims go last, so system tools win over them and they
-# only serve mise's global CLIs. Keep the node major in sync with
-# config/mise/config.toml.
+# Put mise's global node and pnpm on PATH directly. Shims would add a mise
+# start to every call. The shims go last, so system tools win over them and
+# they only serve mise's global CLIs. Keep the node and pnpm majors in sync
+# with config/mise/config.toml.
 mise_data="$XDG_DATA_HOME/mise"
 
 [[ -d "$mise_data/installs/node/24/bin" ]] && export PATH="$mise_data/installs/node/24/bin:$PATH"
+[[ -d "$mise_data/installs/pnpm/12" ]] && export PATH="$mise_data/installs/pnpm/12:$PATH"
 [[ -n "$DEV_BINS" ]] && export PATH="$DEV_BINS:$PATH"
 [[ -d "$HOME/.local/bin" ]] && export PATH="$HOME/.local/bin:$PATH"
-[[ -d "$XDG_DATA_HOME/pnpm/bin" ]] && export PATH="$XDG_DATA_HOME/pnpm/bin:$PATH"
 [[ -d /opt/cuda/bin ]] && export PATH="$PATH:/opt/cuda/bin"
 [[ -d "$mise_data/shims" ]] && export PATH="$PATH:$mise_data/shims"
 
