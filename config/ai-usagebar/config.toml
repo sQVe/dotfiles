@@ -8,3 +8,7 @@ credentials_path = "~/.claude_work/.credentials.json"
 [[openai.accounts]]
 label = "work"
 codex_auth_path = "~/.codex_work/auth.json"
+
+# Read from the `agy` CLI login (`agy -p "/quota"`), so there is no key here.
+[antigravity]
+enabled = true

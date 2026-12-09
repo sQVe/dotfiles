@@ -43,8 +43,8 @@ ui = {
   label = function(props)
     return props.text
   end,
-  glyph = function()
-    return 'icon'
+  glyph = function(props)
+    return props.name
   end,
   image = function()
     return 'icon'
@@ -94,6 +94,15 @@ local REPORT = {
           percent = 100,
           detail = 'Resets in 1d 8h · 80% elapsed · 20pts ahead',
         },
+      },
+    },
+    {
+      id = 'antigravity',
+      display_name = 'Antigravity',
+      plan = 'Google AI Pro',
+      status = 'ready',
+      metrics = {
+        { label = 'Gemini Pro', percent = 40, detail = 'Resets in 3h 10m' },
       },
     },
     {
@@ -201,6 +210,14 @@ watchers.report(REPORT)
 assert(
   layout == 'column',
   'new report flipped a side-bar capsule to a ' .. tostring(layout)
+)
+
+-- Antigravity has no mark of its own in Tabler, so it borrows Google's.
+vertical = false
+draw('antigravity', '')
+assert(
+  bar[1] == 'brand-google',
+  'antigravity capsule drew the wrong mark: ' .. tostring(bar[1])
 )
 
 print('OK')

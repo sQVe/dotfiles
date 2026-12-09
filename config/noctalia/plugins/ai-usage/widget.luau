@@ -30,6 +30,7 @@ local ICONS = {
     openai = { glyph = "brand-openai" },
     openrouter = { glyph = "route" },
     copilot = { glyph = "brand-github-copilot" },
+    antigravity = { glyph = "brand-google" },
 }
 
 local GLYPH_SIZE = 13

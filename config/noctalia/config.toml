@@ -272,6 +272,10 @@ type = "sqve/ai-usage:bar"
 vendor = "openai,openai@work"
 window = "weekly"
 
+[widget.ai_antigravity]
+type = "sqve/ai-usage:bar"
+vendor = "antigravity"
+
 [widget.spacer_a]
 type = "spacer"
 length = 10
