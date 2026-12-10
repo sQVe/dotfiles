@@ -275,6 +275,7 @@ window = "weekly"
 [widget.ai_antigravity]
 type = "sqve/ai-usage:bar"
 vendor = "antigravity"
+window = "weekly"
 
 [widget.spacer_a]
 type = "spacer"

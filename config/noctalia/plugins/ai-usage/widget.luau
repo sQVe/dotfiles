@@ -64,6 +64,17 @@ local function entryFor(report, id)
     return nil
 end
 
+-- Some vendors name the model, not the window ("Gemini" for both Antigravity
+-- windows), so a window name is matched against the window's length too.
+local WINDOW_NAMES = { [18000] = "5h", [604800] = "weekly" }
+
+local function matchText(metric)
+    local label = string.lower(tostring(metric.label or ""))
+    local windowName = WINDOW_NAMES[tonumber(metric.window_secs)]
+    if windowName == nil then return label end
+    return label .. " " .. windowName
+end
+
 -- An unmatched name is skipped rather than guessed at: with several windows on
 -- one capsule, falling back to the first would silently draw the same reading
 -- twice. A capsule that names nothing still gets the vendor's first window.
@@ -75,7 +86,7 @@ local function metricsFor(entry)
     local picked = {}
     for _, name in ipairs(windows) do
         for _, metric in ipairs(entry.metrics) do
-            if string.find(string.lower(tostring(metric.label or "")), name, 1, true) then
+            if string.find(matchText(metric), name, 1, true) then
                 picked[#picked + 1] = metric
                 break
             end

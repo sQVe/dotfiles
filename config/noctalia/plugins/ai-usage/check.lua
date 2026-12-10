@@ -102,7 +102,18 @@ local REPORT = {
       plan = 'Google AI Pro',
       status = 'ready',
       metrics = {
-        { label = 'Gemini Pro', percent = 40, detail = 'Resets in 3h 10m' },
+        {
+          label = 'Gemini',
+          percent = 40,
+          detail = 'Resets in 3h 10m',
+          window_secs = 18000,
+        },
+        {
+          label = 'Gemini',
+          percent = 7,
+          detail = 'Resets in 6d 12h',
+          window_secs = 604800,
+        },
       },
     },
     {
@@ -218,6 +229,14 @@ draw('antigravity', '')
 assert(
   bar[1] == 'brand-google',
   'antigravity capsule drew the wrong mark: ' .. tostring(bar[1])
+)
+
+-- Antigravity's labels name the model, not the window, so "weekly" has to be
+-- read from the window's length.
+draw('antigravity', 'weekly')
+assert(
+  bar[2] == '7%',
+  'antigravity weekly drew the wrong window: ' .. tostring(bar[2])
 )
 
 print('OK')
