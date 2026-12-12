@@ -1,0 +1,11 @@
+[Unit]
+Description=Update mise tools, Claude Code, agy and t3
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/bash %h/.config/systemd/user/tools-update.sh
+SyslogIdentifier=tools-update
+TimeoutStartSec=30min
+Nice=10

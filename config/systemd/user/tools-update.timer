@@ -1,0 +1,10 @@
+[Unit]
+Description=Update mise tools, Claude Code, agy and t3 daily
+
+[Timer]
+OnCalendar=daily
+Persistent=true
+RandomizedDelaySec=1h
+
+[Install]
+WantedBy=timers.target
