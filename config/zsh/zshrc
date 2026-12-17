@@ -69,11 +69,6 @@ export FZF_DEFAULT_OPTS="--bind ctrl-a:toggle-all,ctrl-b:page-up,ctrl-d:half-pag
 # ┣╸ ┃┏┛┣━┫┃    ┣━┫┃┗┫ ┃┃   ┗━┓┃ ┃┃ ┃┣┳┛┃  ┣╸
 # ┗━╸┗┛ ╹ ╹┗━╸  ╹ ╹╹ ╹╺┻┛   ┗━┛┗━┛┗━┛╹┗╸┗━╸┗━╸
 
-# Pi resume in herdr-app.
-if [[ -r "${CODE}/personal/tau/main/shell/resume-pi.zsh" ]]; then
-  source "${CODE}/personal/tau/main/shell/resume-pi.zsh"
-fi
-
 # Enable Powerlevel10k instant prompt.
 if [[ -r "${XDG_CACHE_HOME}/p10k-instant-prompt-${(%):-%n}.zsh" ]]; then
   source "${XDG_CACHE_HOME}/p10k-instant-prompt-${(%):-%n}.zsh"
@@ -316,7 +311,6 @@ alias fd="fd --hidden --follow --exclude .git --exclude '.steam' --exclude 'Stea
 alias fm=yazi
 alias format='npx prettier --write'
 alias gh="gh"
-alias hr='herdr'
 alias icat="kitten icat"
 alias lg=lazygit
 alias rcup="${SCRIPTS}/extended-rcup.sh"

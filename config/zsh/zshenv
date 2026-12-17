@@ -57,7 +57,7 @@ export PASSWORD_STORE_GENERATED_LENGTH=24
 export PASSWORD_STORE_GPG_OPTS=--no-throw-keyids
 
 # History.
-# pam_env exports HISTFILE to every shell. Tool shells (codex, herdr, agents)
+# pam_env exports HISTFILE to every shell. Tool shells (codex, agents)
 # skip zshrc and zim, fall back to zsh defaults (HISTSIZE=30, SAVEHIST=0), and
 # overwrite the file with their few commands on exit. zshenv loads even when
 # zshrc does not, so mirror zim's history config here too.

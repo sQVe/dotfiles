@@ -105,11 +105,6 @@ keybindings:
       builtin: prevSidebarTab
     - key: right
       builtin: nextSidebarTab
-    - key: C
-      name: grove worktree
-      command: >-
-        niri msg action spawn -- kitty --app-id gh-dash-grove
-        sh -c 'cd {{.RepoPath}} && grove add --pr {{.PrNumber}} --herdr'
     - key: T
       name: review in tuicr
       command: >-
