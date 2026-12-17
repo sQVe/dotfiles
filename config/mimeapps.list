@@ -130,7 +130,7 @@ video/x-ms-wvxvideo=mpv.desktop;
 video/x-msvideo=mpv.desktop;
 video/x-ogm+ogg=mpv.desktop;
 video/x-theora=mpv.desktop;
-x-scheme-handler/bruno=bruno.desktop;
+x-scheme-handler/bruno=bruno.desktop
 x-scheme-handler/claude-cli=claude-code-url-handler.desktop
 x-scheme-handler/discord=vesktop.desktop
 x-scheme-handler/eclipse+command=_usr_lib_dbeaver_.desktop;
@@ -143,3 +143,4 @@ x-scheme-handler/codex=chatgpt.desktop
 x-scheme-handler/t3code=com.t3tools.T3Code.desktop
 
 [Added Associations]
+x-scheme-handler/bruno=bruno.desktop;
