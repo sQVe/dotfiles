@@ -92,11 +92,9 @@ separator = "  "
 separator_style = { fg = "#868998" }
 
 [help]
-on = { fg = "#207068" }
-run = { fg = "#984080" }
-desc = { fg = "#3e4152" }
+chord = { fg = "#207068" }
+action = { fg = "#984080" }
 hovered = { bg = "#868998", bold = true }
-footer = { fg = "#1e2028", bg = "#999ca7" }
 
 [notify]
 title_info = { fg = "#207068" }
