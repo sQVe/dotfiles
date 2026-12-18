@@ -256,3 +256,31 @@ test('the README cleanup follows a linked checkout', (context) => {
   expectRcmLinksRemoved(home)
   assert.ok(existsSync(worktree))
 })
+
+for (const shell of ['bash', 'zsh'] as const) {
+  test(`the README cleanup in ${shell} keeps new links reached through a linked .share`, (context) => {
+    const home = createHome(context)
+    const newLink = join(home, '.local/share/nvm/default-packages')
+    writeFile(join(home, '.dotfiles/local/share/nvm/default-packages'), 'x\n')
+    linkInto(
+      home,
+      '.local/share/nvm/default-packages',
+      join(home, '.dotfiles/local/share/nvm/default-packages')
+    )
+    symlinkSync(join(home, '.local/share'), join(home, '.share'))
+
+    runReadmeCleanup(home, shell)
+
+    assert.ok(isLink(newLink), 'removed the new link')
+  })
+
+  test(`the README cleanup in ${shell} keeps a link whose destination ends in a newline`, (context) => {
+    const home = createHome(context)
+    writeFile(join(home, '.dotfiles/config/rcrc'), 'x\n')
+    linkInto(home, '.config/rcrc', `${join(home, '.dotfiles/config/rcrc')}\n`)
+
+    runReadmeCleanup(home, shell)
+
+    assert.ok(isLink(join(home, '.config/rcrc')), 'removed the link')
+  })
+}
