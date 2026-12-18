@@ -899,4 +899,29 @@ EOF
   expect_link "${home}/a" "${repository}/a"
 }
 
+test_link_refuses_a_bracket_in_a_target() {
+  setup "${FUNCNAME[0]}" a
+  mkdir -p "${home}/.t3/a/rules"
+  manifest << 'EOF'
+* a ~/.t3/[ab]/rules/a
+EOF
+
+  run_dotfiles link
+
+  expect_status 1
+  [ ! -e "${home}/.t3/[ab]" ] || fail "created a folder named [ab]"
+  [ ! -e "${home}/.t3/a/rules/a" ] || fail "linked a"
+}
+
+test_link_refuses_a_nul_in_a_target() {
+  setup "${FUNCNAME[0]}" a
+  printf '* a ~/a\0b\n' > "${repository}/links.conf"
+  git -C "${repository}" add links.conf
+
+  run_dotfiles link --dry-run
+
+  expect_status 1
+  [[ "${output}" == *"manifest line 1"* ]] || fail "no manifest problem: ${output}"
+}
+
 run_cases "$@"

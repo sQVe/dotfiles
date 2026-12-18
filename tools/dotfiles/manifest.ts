@@ -26,6 +26,12 @@ function isValidTarget(target: string) {
   return target === '-' || target === '~' || target.startsWith('~/')
 }
 
+// Only "*" is a glob character, so "?" and brackets would read literally
+// where the shell would match.
+function hasOtherGlobCharacter(target: string) {
+  return /[?[\]]/.test(target)
+}
+
 function matchesHost(hosts: string, host: string) {
   return hosts === '*' || hosts.split(',').includes(host)
 }
@@ -54,6 +60,16 @@ export function readManifest(path: string, host: string) {
       continue
     }
 
+    if (row.includes('\0')) {
+      problems.push(`manifest line ${number}: a NUL byte`)
+      continue
+    }
+
+    if (row.includes('\uFFFD')) {
+      problems.push(`manifest line ${number}: text that is not UTF-8`)
+      continue
+    }
+
     if (fields.length !== 3) {
       problems.push(`manifest line ${number}: want <hosts> <source> <target>`)
       continue
@@ -72,6 +88,13 @@ export function readManifest(path: string, host: string) {
     if (!isValidTarget(target)) {
       problems.push(
         `manifest line ${number}: a target is -, ~ or starts with ~/`
+      )
+      continue
+    }
+
+    if (hasOtherGlobCharacter(target)) {
+      problems.push(
+        `manifest line ${number}: only * is a glob character in a target`
       )
       continue
     }
