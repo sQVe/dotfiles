@@ -1,74 +1,11 @@
 #!/usr/bin/env bash
 
-# Tests for dotfiles. Each case builds a throwaway repository and HOME in a
-# temporary folder.
+# Tests for the dotfiles linker.
 #
 # usage: dotfiles.test.sh [case-name]
 
-set -uo pipefail
-
-script="$(realpath -e -- "$(dirname -- "$0")/dotfiles.ts")"
-root="$(mktemp -d)"
-passed=0
-failed=0
-
-cleanup() {
-  rm -rf -- "${root}"
-}
-trap cleanup EXIT
-
-# Builds a repository with the given tracked files and a HOME with .config.
-setup() {
-  local name="$1"
-  shift
-
-  repository="${root}/${name}/repo"
-  home="${root}/${name}/home"
-  mkdir -p "${home}/.config"
-  mkdir -p "${repository}/tools/dotfiles"
-  cp -- "$(dirname -- "${script}")"/*.ts "${repository}/tools/dotfiles/"
-  git -C "${repository}" init -q
-
-  local file
-  for file in "$@"; do
-    mkdir -p "$(dirname -- "${repository}/${file}")"
-    echo "${file}" > "${repository}/${file}"
-  done
-
-  git -C "${repository}" add -A
-}
-
-manifest() {
-  cat > "${repository}/links.conf"
-  git -C "${repository}" add links.conf
-}
-
-run_dotfiles() {
-  status=0
-  HOME="${home}" XDG_STATE_HOME="${home}/.local/state" \
-    "${repository}/tools/dotfiles/dotfiles.ts" "$@" --host shredder > "${root}/output" 2>&1 || status=$?
-  output="$(cat "${root}/output")"
-}
-
-fail() {
-  echo "  $*"
-  return 1
-}
-
-is_real_directory() {
-  [ -d "$1" ] && [ ! -L "$1" ]
-}
-
-is_real_file() {
-  [ -f "$1" ] && [ ! -L "$1" ]
-}
-
-expect_link() {
-  local target="$1" source="$2"
-
-  [ -L "${target}" ] || fail "${target} is not a link"
-  [ "$(readlink -- "${target}")" = "${source}" ] || fail "${target} points to $(readlink -- "${target}")"
-}
+# shellcheck source=test-helpers.sh
+source "$(dirname -- "$0")/test-helpers.sh"
 
 test_link_creates_file_link_at_renamed_target() {
   setup "${FUNCNAME[0]}" config/zsh/zshrc
@@ -711,17 +648,6 @@ EOF
   [ -L "${home}/a" ] || fail "pruned a link that points elsewhere"
 }
 
-# Puts a command first on PATH that runs the given shell code, then the real
-# command.
-shim() {
-  local name="$1" code="$2" real
-  real="$(command -v "${name}")"
-  mkdir -p "${root}/shims"
-  printf '#!/usr/bin/env bash\n%s\nexec %q "$@"\n' "${code}" "${real}" > "${root}/shims/${name}"
-  chmod +x "${root}/shims/${name}"
-  PATH="${root}/shims:${PATH}"
-}
-
 test_link_stops_without_pruning_when_the_manifest_vanishes() {
   setup "${FUNCNAME[0]}" a
   manifest << 'EOF'
@@ -789,12 +715,6 @@ EOF
 
   [ "${status}" -eq 1 ] || fail "exit ${status}, want 1"
   [[ "${output}" == *"outside HOME"* ]] || fail "no outside HOME conflict: ${output}"
-}
-
-# Places the repository inside HOME, as on a real host.
-setup_inside_home() {
-  setup "$@"
-  home="${root}/$1"
 }
 
 test_link_refuses_a_target_under_a_replaced_link() {
@@ -914,20 +834,6 @@ EOF
   [[ "${output}" == *"no source"* ]] || fail "no missing source: ${output}"
 }
 
-plan_shipped_manifest() {
-  local host="$1"
-
-  status=0
-  HOME="${home}" XDG_STATE_HOME="${home}/.local/state" \
-    "${script}" link --dry-run --host "${host}" > "${root}/output" 2>&1 || status=$?
-  output="$(cat "${root}/output")"
-}
-
-shredder_home() {
-  home="${root}/$1/home"
-  mkdir -p "${home}/.config" "${home}/.gnupg" "${home}/.local" "${home}/dev"
-}
-
 test_link_refuses_a_target_outside_home() {
   setup "${FUNCNAME[0]}" a
   manifest << EOF
@@ -993,106 +899,4 @@ EOF
   expect_link "${home}/a" "${repository}/a"
 }
 
-test_shipped_manifest_plans_no_conflict_on_shredder() {
-  shredder_home "${FUNCNAME[0]}"
-
-  plan_shipped_manifest shredder
-
-  [ "${status}" -eq 0 ] || fail "exit ${status}: ${output}"
-  [[ "${output}" == *"link ${home}/.config/zsh/.zshrc"* ]] || fail "no zshrc link planned"
-  [ -z "$(find "${home}" -mindepth 2)" ] || fail "dry run wrote into HOME"
-}
-
-test_shipped_manifest_links_shredder_once_with_the_renamed_targets() {
-  local shipped
-  shipped="$(realpath -- "$(dirname -- "${script}")/../..")"
-  shredder_home "${FUNCNAME[0]}"
-
-  status=0
-  HOME="${home}" XDG_STATE_HOME="${home}/.local/state" \
-    "${script}" link --host shredder > "${root}/output" 2>&1 || status=$?
-  [ "${status}" -eq 0 ] || fail "link exit ${status}: $(tail -3 "${root}/output")"
-  plan_shipped_manifest shredder
-
-  [ "${status}" -eq 0 ] || fail "exit ${status}: ${output}"
-  [ -z "${output}" ] || fail "second plan is not empty: ${output}"
-  expect_link "${home}/.config/zsh/.zshrc" "${shipped}/config/zsh/zshrc"
-  expect_link "${home}/.config/zsh/.zshenv" "${shipped}/config/zsh/zshenv"
-  expect_link "${home}/.config/zsh/.zimrc" "${shipped}/config/zsh/zimrc"
-  expect_link "${home}/dev/cargo/config.toml" "${shipped}/config/cargo/config.toml"
-  expect_link "${home}/.mailcap" "${shipped}/mailcap"
-  [ ! -e "${home}/.config/zsh/zshrc" ] || fail "linked the undotted zshrc"
-  [ ! -e "${home}/.config/cargo" ] || fail "linked cargo under .config"
-  [ ! -e "${home}/.gnupg/gpg-agent.conf" ] || fail "linked gpg-agent.conf"
-}
-
-test_shipped_manifest_keeps_the_rcm_links_on_shredder() {
-  local shipped file
-  shipped="$(realpath -- "$(dirname -- "${script}")/../..")"
-  shredder_home "${FUNCNAME[0]}"
-
-  while IFS= read -r -d '' file; do
-    case "${file}" in
-      config/* | gnupg/* | local/* | mailcap) ;;
-      *) continue ;;
-    esac
-
-    mkdir -p "$(dirname -- "${home}/.${file}")"
-    ln -s "${shipped}/${file}" "${home}/.${file}"
-  done < <(git -C "${shipped}" ls-files -z)
-
-  plan_shipped_manifest shredder
-
-  local expected
-  expected="$(printf 'link %s\n' "${home}/.config/zsh/.zimrc" "${home}/.config/zsh/.zshenv" \
-    "${home}/.config/zsh/.zshrc" "${home}/dev/cargo/config.toml")"
-  [ "${status}" -eq 0 ] || fail "exit ${status}: ${output}"
-  [ "$(sort <<< "${output}")" = "${expected}" ] || fail "plan changes rcm links: ${output}"
-}
-
-test_shipped_manifest_plans_nothing_on_bullerbyn_before_the_cutover() {
-  home="${root}/${FUNCNAME[0]}/home"
-  mkdir -p "${home}"
-
-  plan_shipped_manifest bullerbyn
-
-  [ "${status}" -eq 0 ] || fail "exit ${status}: ${output}"
-  [ -z "${output}" ] || fail "planned links: ${output}"
-}
-
-cases=()
-while IFS= read -r name; do
-  cases+=("${name}")
-done < <(declare -F | awk '{print $3}' | grep '^test_')
-
-selected=("${cases[@]}")
-if [ $# -gt 0 ]; then
-  selected=()
-  for name in "${cases[@]}"; do
-    [ "${name}" = "$1" ] && selected+=("${name}")
-  done
-  [ ${#selected[@]} -gt 0 ] || {
-    echo "no case named $1"
-    exit 2
-  }
-fi
-
-for name in "${selected[@]}"; do
-  (
-    set -e
-    "${name}"
-  ) > "${root}/case-output" 2>&1
-  result=$?
-
-  if [ "${result}" -eq 0 ]; then
-    passed=$((passed + 1))
-    echo "ok   ${name}"
-  else
-    failed=$((failed + 1))
-    echo "FAIL ${name}"
-    sed 's/^/  /' "${root}/case-output"
-  fi
-done
-
-echo "passed ${passed}, failed ${failed}"
-[ "${failed}" -eq 0 ]
+run_cases "$@"
