@@ -899,6 +899,41 @@ EOF
   expect_link "${home}/a" "${repository}/a"
 }
 
+test_link_prunes_a_link_recorded_under_two_spellings() {
+  setup "${FUNCNAME[0]}" a
+  mkdir "${home}/real"
+  ln -s real "${home}/alias"
+  manifest << 'EOF'
+* a ~/alias/a
+EOF
+  run_dotfiles link
+  manifest << 'EOF'
+* a ~/real/a
+EOF
+  run_dotfiles link
+  manifest << 'EOF'
+EOF
+
+  run_dotfiles link
+
+  expect_status 0
+  [ ! -L "${home}/real/a" ] || fail "kept the link"
+}
+
+test_link_refuses_a_target_below_an_absent_state_file() {
+  setup "${FUNCNAME[0]}" a
+  mkdir -p "${home}/.local"
+  manifest << 'EOF'
+* a ~/.local/state/dotfiles/links/a
+EOF
+
+  run_dotfiles link
+
+  expect_status 1
+  [[ "${output}" == *"conflict ${home}/.local/state/dotfiles/links/a: the state file"* ]] || fail "no conflict: ${output}"
+  [ ! -L "${home}/.local/state/dotfiles/links/a" ] || fail "linked below the state file"
+}
+
 test_link_refuses_a_bracket_in_a_target() {
   setup "${FUNCNAME[0]}" a
   mkdir -p "${home}/.t3/a/rules"
@@ -913,6 +948,87 @@ EOF
   [ ! -e "${home}/.t3/a/rules/a" ] || fail "linked a"
 }
 
+test_link_stops_when_a_glob_folder_cannot_be_read() {
+  setup "${FUNCNAME[0]}" a
+  mkdir -p "${home}/.t3/one/rules"
+  manifest << 'EOF'
+* a ~/.t3/*/rules/a
+EOF
+  run_dotfiles link
+  chmod 111 "${home}/.t3"
+
+  run_dotfiles link
+
+  chmod 755 "${home}/.t3"
+  expect_status 1
+  expect_link "${home}/.t3/one/rules/a" "${repository}/a"
+}
+
+test_link_writes_the_state_file_for_the_owner_only() {
+  setup "${FUNCNAME[0]}" a
+  manifest << 'EOF'
+* a ~/a
+EOF
+
+  run_dotfiles link
+
+  expect_status 0
+  [ "$(stat -c %a -- "${home}/.local/state/dotfiles/links")" = 600 ] || fail "state mode is not 600"
+}
+
+test_link_ignores_a_relative_state_home() {
+  setup "${FUNCNAME[0]}" a
+  manifest << 'EOF'
+* a ~/a
+EOF
+
+  status=0
+  (cd -- "${root}/${FUNCNAME[0]}" && HOME="${home}" XDG_STATE_HOME=relative \
+    "${repository}/tools/dotfiles/dotfiles.ts" link --host shredder) > "${root}/output" 2>&1 || status=$?
+  output="$(cat "${root}/output")"
+
+  expect_status 0
+  [ -f "${home}/.local/state/dotfiles/links" ] || fail "no state file under HOME"
+  [ ! -e "${root}/${FUNCNAME[0]}/relative" ] || fail "wrote the state below the working folder"
+}
+
+test_link_refuses_a_target_through_an_alias_of_a_pruned_link() {
+  setup "${FUNCNAME[0]}" x
+  mkdir "${home}/real"
+  ln -s "${home}/real" "${repository}/pl"
+  git -C "${repository}" add pl
+  manifest << 'EOF'
+* pl ~/p
+EOF
+  run_dotfiles link
+  ln -s p "${home}/q"
+  manifest << 'EOF'
+* x ~/q/a
+EOF
+
+  run_dotfiles link
+
+  expect_status 1
+  expect_link "${home}/p" "${repository}/pl"
+  [ ! -L "${home}/real/a" ] || fail "linked through the pruned link"
+}
+
+test_link_refuses_a_state_path_through_a_pruned_link() {
+  setup "${FUNCNAME[0]}" a
+  mkdir -p "${home}/real/state/dotfiles"
+  ln -s "${home}/real" "${repository}/sl"
+  git -C "${repository}" add sl
+  ln -s "${repository}/sl" "${home}/.local"
+  printf '%s\t%s\n' "${home}/.local" "${repository}/sl" > "${home}/.local/state/dotfiles/links"
+  manifest << 'EOF'
+EOF
+
+  run_dotfiles link
+
+  expect_status 1
+  expect_link "${home}/.local" "${repository}/sl"
+}
+
 test_link_refuses_a_nul_in_a_target() {
   setup "${FUNCNAME[0]}" a
   printf '* a ~/a\0b\n' > "${repository}/links.conf"
@@ -922,6 +1038,33 @@ test_link_refuses_a_nul_in_a_target() {
 
   expect_status 1
   [[ "${output}" == *"manifest line 1"* ]] || fail "no manifest problem: ${output}"
+}
+
+test_link_refuses_a_tracked_name_that_is_not_utf8() {
+  setup "${FUNCNAME[0]}" config/a
+  echo x > "${repository}/config/"$'\xff'
+  git -C "${repository}" add -A
+  manifest << 'EOF'
+* config ~/.config
+EOF
+
+  run_dotfiles link
+
+  expect_status 1
+  [[ "${output}" == *"not UTF-8"* ]] || fail "wrong reason: ${output}"
+  [ ! -e "${home}/.config/a" ] || fail "linked a"
+}
+
+test_link_refuses_a_file_line_that_targets_home() {
+  setup "${FUNCNAME[0]}" a
+  manifest << 'EOF'
+* a ~/
+EOF
+
+  run_dotfiles link
+
+  expect_status 1
+  [[ "${output}" == *"conflict ${home}: a file line cannot target HOME"* ]] || fail "wrong reason: ${output}"
 }
 
 run_cases "$@"

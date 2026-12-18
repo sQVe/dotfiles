@@ -1,6 +1,6 @@
 import { dirname } from 'node:path'
 
-import type { Action, Context, Situation } from './context.ts'
+import type { Action, Context, Link, Situation } from './context.ts'
 import {
   existsOrIsLink,
   isDirectory,
@@ -8,7 +8,10 @@ import {
   isLink,
   isSameFile,
   joinPath,
+  linksAlong,
+  pointsAt,
   readLink,
+  relativeToHome,
   resolvePath,
   targetKey,
 } from './paths.ts'
@@ -19,23 +22,11 @@ type Classification =
   | { kind: 'replace' }
   | { kind: 'conflict'; reason: string }
 
-function pointsAt(target: string, source: string) {
-  return isLink(target) && readLink(target) === source
-}
-
-function pointsAtRecordedSource(situation: Situation, target: string) {
-  const recordedSource = situation.recorded.get(target)
-
-  return recordedSource !== undefined && pointsAt(target, recordedSource)
-}
-
-function pointsIntoRepository(context: Context, target: string) {
-  const destination = readLink(target)
-
-  if (destination === undefined) {
-    return false
-  }
-
+function pointsIntoRepository(
+  context: Context,
+  target: string,
+  destination: string
+) {
   const absolute = destination.startsWith('/')
     ? destination
     : joinPath(dirname(target), destination)
@@ -43,11 +34,25 @@ function pointsIntoRepository(context: Context, target: string) {
   return isInside(resolvePath(absolute), context.repository)
 }
 
-export function isOurs(situation: Situation, target: string) {
-  return (
-    pointsAtRecordedSource(situation, target) ||
-    pointsIntoRepository(situation.context, target)
-  )
+// Tells whether a link at the target with this destination is one the tool
+// may replace. The destination is passed in, so a link moved aside can be
+// checked where it was.
+export function isOurs(
+  situation: Situation,
+  target: string,
+  destination: string | undefined
+) {
+  if (destination === undefined) {
+    return false
+  }
+
+  const recorded = situation.recorded.get(targetKey(target))
+
+  if (recorded?.source === destination) {
+    return true
+  }
+
+  return pointsIntoRepository(situation.context, target, destination)
 }
 
 function hasFileInParentPath(target: string) {
@@ -60,12 +65,18 @@ function hasFileInParentPath(target: string) {
   return !isDirectory(folder)
 }
 
-export function leavesHome(context: Context, target: string) {
-  return !isInside(targetKey(target), context.realHome)
-}
+export function escapeReason(context: Context, target: string) {
+  const key = targetKey(target)
 
-export function entersRepository(context: Context, target: string) {
-  return isInside(targetKey(target), context.repository)
+  if (!isInside(key, context.realHome)) {
+    return 'a linked folder leads outside HOME'
+  }
+
+  if (isInside(key, context.repository)) {
+    return 'a linked folder leads into the repository'
+  }
+
+  return undefined
 }
 
 // A target two or more levels down needs its top folder in HOME, so a line
@@ -75,7 +86,7 @@ function lacksTopFolder(context: Context, target: string) {
     return false
   }
 
-  const relative = target.slice(context.home.length + 1)
+  const relative = relativeToHome(context.home, target)
   const [topFolder = ''] = relative.split('/')
 
   return (
@@ -91,34 +102,31 @@ function classifyExisting(
   situation: Situation,
   target: string
 ): Classification {
-  if (!isLink(target)) {
+  const destination = readLink(target)
+
+  if (destination === undefined) {
     return conflict('a real file')
   }
 
-  if (isOurs(situation, target)) {
+  if (isOurs(situation, target, destination)) {
     return { kind: 'replace' }
   }
 
-  return conflict(`a link to ${readLink(target) ?? ''}`)
+  return conflict(`a link to ${destination}`)
 }
 
-function classify(
-  situation: Situation,
-  target: string,
-  source: string
-): Classification {
+function classify(situation: Situation, link: Link): Classification {
   const { context } = situation
+  const { target, source } = link
 
   if (!isLink(target) && isSameFile(target, source)) {
     return { kind: 'ok' }
   }
 
-  if (leavesHome(context, target)) {
-    return conflict('a linked folder leads outside HOME')
-  }
+  const escape = escapeReason(context, target)
 
-  if (entersRepository(context, target)) {
-    return conflict('a linked folder leads into the repository')
+  if (escape !== undefined) {
+    return conflict(escape)
   }
 
   if (pointsAt(target, source)) {
@@ -140,71 +148,76 @@ function classify(
   return classifyExisting(situation, target)
 }
 
-export function isStale(situation: Situation, target: string) {
+export function isStale(situation: Situation, key: string, link: Link) {
   const { context, plan } = situation
 
-  if (plan.sourceByKey.has(targetKey(target)) || !isLink(target)) {
+  if (plan.links.has(key) || !isLink(link.target)) {
     return false
   }
 
-  if (leavesHome(context, target) || entersRepository(context, target)) {
+  if (escapeReason(context, link.target) !== undefined) {
     return false
   }
 
-  return pointsAtRecordedSource(situation, target)
+  return pointsAt(link.target, link.source)
 }
 
-function hasPlannedTargetInside(situation: Situation, folder: string) {
-  return [...situation.plan.plannedSource.keys()].some((target) =>
-    isInside(target, folder)
-  )
+// Reports each planned target and the state file whose path goes through a
+// link that this run replaces or prunes.
+function findPathsThroughChanges(situation: Situation, changing: Set<string>) {
+  const { context, plan } = situation
+  const problems: string[] = []
+
+  for (const { target } of plan.links.values()) {
+    const changed = linksAlong(dirname(target)).find((key) => changing.has(key))
+
+    if (changed !== undefined) {
+      problems.push(`conflict ${target}: its path goes through ${changed}`)
+    }
+  }
+
+  const statePath = [...linksAlong(dirname(context.state)), context.stateKey]
+  const changedStateLink = statePath.find((key) => changing.has(key))
+
+  if (changedStateLink !== undefined) {
+    problems.push(
+      `conflict ${changedStateLink}: the state file ${context.state} goes through it`
+    )
+  }
+
+  return problems
 }
 
 export function planActions(situation: Situation) {
   const actions: Action[] = []
   const problems: string[] = []
+  const changing = new Set<string>()
 
-  for (const [target, source] of situation.plan.plannedSource) {
-    const classification = classify(situation, target, source)
+  for (const [key, link] of situation.plan.links) {
+    const classification = classify(situation, link)
 
     if (classification.kind === 'conflict') {
-      problems.push(`conflict ${target}: ${classification.reason}`)
-    } else if (classification.kind !== 'ok') {
-      actions.push({ kind: classification.kind, target })
-    }
-  }
-
-  for (const target of situation.recorded.keys()) {
-    if (!isStale(situation, target)) {
+      problems.push(`conflict ${link.target}: ${classification.reason}`)
       continue
     }
 
-    if (hasPlannedTargetInside(situation, target)) {
-      problems.push(`conflict ${target}: another target is inside it`)
-    } else {
-      actions.push({ kind: 'prune', target })
+    if (classification.kind === 'replace') {
+      changing.add(key)
+    }
+
+    if (classification.kind !== 'ok') {
+      actions.push({ ...link, kind: classification.kind })
     }
   }
+
+  for (const [key, link] of situation.recorded) {
+    if (isStale(situation, key, link)) {
+      changing.add(key)
+      actions.push({ ...link, kind: 'prune' })
+    }
+  }
+
+  problems.push(...findPathsThroughChanges(situation, changing))
 
   return { actions, problems }
-}
-
-export function recordedLinks(situation: Situation) {
-  const rows: string[] = []
-
-  for (const [target, source] of situation.plan.plannedSource) {
-    if (pointsAt(target, source)) {
-      rows.push(`${target}\t${source}`)
-    } else if (pointsAtRecordedSource(situation, target)) {
-      rows.push(`${target}\t${situation.recorded.get(target) ?? ''}`)
-    }
-  }
-
-  for (const [target, source] of situation.recorded) {
-    if (!situation.plan.plannedSource.has(target) && pointsAt(target, source)) {
-      rows.push(`${target}\t${source}`)
-    }
-  }
-
-  return rows
 }

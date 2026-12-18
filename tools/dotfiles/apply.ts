@@ -1,73 +1,124 @@
-import { mkdirSync, renameSync, rmSync, symlinkSync, unlinkSync } from 'node:fs'
-import { dirname } from 'node:path'
+import {
+  linkSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  renameSync,
+  rmdirSync,
+  symlinkSync,
+  unlinkSync,
+} from 'node:fs'
+import { basename, dirname, join } from 'node:path'
 
-import { entersRepository, isOurs, isStale, leavesHome } from './classify.ts'
+import { escapeReason, isOurs, isStale } from './classify.ts'
 import type { Action, Situation } from './context.ts'
-import { DotfilesError } from './errors.ts'
-import { isLink } from './paths.ts'
+import { DotfilesError, describe } from './errors.ts'
+import { readLink, targetKey } from './paths.ts'
+
+type Aside = { folder: string; moved: string }
 
 function ensureInsideHome(situation: Situation, target: string) {
-  const { context } = situation
+  const reason = escapeReason(situation.context, target)
 
-  if (leavesHome(context, target) || entersRepository(context, target)) {
+  if (reason !== undefined) {
+    throw new DotfilesError(`${reason} now`)
+  }
+}
+
+// Moves the target into a new folder beside it. The checks that follow then
+// read the object that will be removed, not one that appears after them.
+function moveAside(target: string): Aside {
+  const folder = mkdtempSync(join(dirname(target), '.dotfiles-'))
+  const moved = join(folder, basename(target))
+
+  try {
+    renameSync(target, moved)
+  } catch (error) {
+    rmdirSync(folder)
+    throw error
+  }
+
+  return { folder, moved }
+}
+
+function removeAside(aside: Aside) {
+  unlinkSync(aside.moved)
+  rmdirSync(aside.folder)
+}
+
+// Puts the moved object back without replacing anything that appeared at
+// the target since, and fails with the object's new path if it cannot.
+function restore(aside: Aside, target: string) {
+  try {
+    if (lstatSync(aside.moved).isDirectory()) {
+      renameSync(aside.moved, target)
+      rmdirSync(aside.folder)
+      return
+    }
+
+    linkSync(aside.moved, target)
+    removeAside(aside)
+  } catch (error) {
     throw new DotfilesError(
-      `a linked folder now leads ${target} outside HOME or into the repository`
+      `${target} changed since the plan, and moving it back failed; it is at ${aside.moved}: ${describe(error)}`
     )
   }
 }
 
-function replaceLink(target: string, source: string) {
-  const temporary = `${target}.dotfiles-${process.pid}`
+function changedSincePlan(target: string) {
+  return new DotfilesError(`${target} changed since the plan`)
+}
 
-  symlinkSync(source, temporary)
+function prune(situation: Situation, action: Action) {
+  if (!isStale(situation, targetKey(action.target), action)) {
+    throw changedSincePlan(action.target)
+  }
+
+  const aside = moveAside(action.target)
+
+  if (readLink(aside.moved) !== action.source) {
+    restore(aside, action.target)
+    throw changedSincePlan(action.target)
+  }
+
+  removeAside(aside)
+}
+
+function replace(situation: Situation, action: Action) {
+  ensureInsideHome(situation, action.target)
+
+  const aside = moveAside(action.target)
+
+  if (!isOurs(situation, action.target, readLink(aside.moved))) {
+    restore(aside, action.target)
+    throw changedSincePlan(action.target)
+  }
+
   try {
-    renameSync(temporary, target)
+    symlinkSync(action.source, action.target)
   } catch (error) {
-    rmSync(temporary, { force: true })
+    restore(aside, action.target)
     throw error
   }
+
+  removeAside(aside)
 }
 
-// Checks each target again right before the write, so a file that appeared
-// since the plan is left alone.
-function applyAction(situation: Situation, action: Action) {
-  const { target } = action
-  const source = situation.plan.plannedSource.get(target) ?? ''
-
-  if (action.kind === 'prune') {
-    if (!isStale(situation, target)) {
-      throw new DotfilesError(`${target} changed since the plan`)
-    }
-    unlinkSync(target)
-    return
-  }
-
-  ensureInsideHome(situation, target)
-
-  if (action.kind === 'replace') {
-    if (!isLink(target) || !isOurs(situation, target)) {
-      throw new DotfilesError(`${target} changed since the plan`)
-    }
-    replaceLink(target, source)
-    return
-  }
-
-  mkdirSync(dirname(target), { recursive: true })
-  symlinkSync(source, target)
-}
-
-function describe(error: unknown) {
-  return error instanceof Error ? error.message : String(error)
+function link(situation: Situation, action: Action) {
+  ensureInsideHome(situation, action.target)
+  mkdirSync(dirname(action.target), { recursive: true })
+  symlinkSync(action.source, action.target)
 }
 
 // Applies each action and returns how many failed. A failure does not stop
 // the rest, so the state file records every link as it stands.
 export function applyActions(situation: Situation, actions: Action[]) {
+  const steps = { link, replace, prune }
   let failures = 0
 
   for (const action of actions) {
     try {
-      applyAction(situation, action)
+      steps[action.kind](situation, action)
     } catch (error) {
       failures += 1
       console.error(

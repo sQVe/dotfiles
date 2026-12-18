@@ -70,12 +70,10 @@ function splitPath(path: string) {
   return path.split('/').filter((part) => part !== '' && part !== '.')
 }
 
-// Resolves every link along an absolute path, like realpath -m: components
-// that do not exist are kept as written.
-export function resolvePath(path: string) {
+function walkPath(path: string) {
   const pending = splitPath(path)
+  const links: string[] = []
   let current = '/'
-  let linksFollowed = 0
 
   while (pending.length > 0) {
     const part = pending.shift() ?? ''
@@ -93,8 +91,8 @@ export function resolvePath(path: string) {
       continue
     }
 
-    linksFollowed += 1
-    if (linksFollowed > maximumLinksFollowed) {
+    links.push(next)
+    if (links.length > maximumLinksFollowed) {
       throw new DotfilesError(`too many links in ${path}`)
     }
 
@@ -104,7 +102,18 @@ export function resolvePath(path: string) {
     }
   }
 
-  return current
+  return { resolved: current, links }
+}
+
+// Resolves every link along an absolute path, like realpath -m: components
+// that do not exist are kept as written.
+export function resolvePath(path: string) {
+  return walkPath(path).resolved
+}
+
+// Lists the links that resolving a path follows, each by its own real path.
+export function linksAlong(path: string) {
+  return walkPath(path).links
 }
 
 // Names a target by its real parent, so two spellings of one path match.
@@ -112,10 +121,30 @@ export function targetKey(target: string) {
   return joinPath(resolvePath(dirname(target)), basename(target))
 }
 
-export function hasUnsupportedCharacter(text: string) {
-  return text.includes('\t') || text.includes('\n')
+export function pointsAt(target: string, source: string) {
+  return isLink(target) && readLink(target) === source
+}
+
+export function nameProblem(name: string) {
+  if (name.includes('\t') || name.includes('\n')) {
+    return 'a tab or newline in a name'
+  }
+
+  if (name.includes('\uFFFD')) {
+    return 'a name that is not UTF-8'
+  }
+
+  return undefined
 }
 
 export function isInside(path: string, folder: string) {
   return path.startsWith(`${folder}/`)
+}
+
+export function expandHome(home: string, target: string) {
+  return home + target.slice(1)
+}
+
+export function relativeToHome(home: string, path: string) {
+  return path === home ? '' : path.slice(home.length + 1)
 }

@@ -2,22 +2,23 @@ export type Context = {
   repository: string
   home: string
   realHome: string
-  host: string
   state: string
   stateKey: string
-  trackedFiles: string[]
 }
 
+export type Link = { target: string; source: string }
+
+// Plans and records are keyed by targetKey, so two spellings of one path
+// share an entry.
 export type Plan = {
   problems: string[]
-  sourceByKey: Map<string, string>
-  plannedSource: Map<string, string>
+  links: Map<string, Link>
 }
 
 export type Situation = {
   context: Context
   plan: Plan
-  recorded: Map<string, string>
+  recorded: Map<string, Link>
 }
 
-export type Action = { kind: 'link' | 'replace' | 'prune'; target: string }
+export type Action = Link & { kind: 'link' | 'replace' | 'prune' }

@@ -1,17 +1,22 @@
 import { readdirSync } from 'node:fs'
 import { basename, dirname } from 'node:path'
 
-import type { Context, Plan } from './context.ts'
+import type { Context, Link, Plan } from './context.ts'
+import { DotfilesError, describe, isMissingPathError } from './errors.ts'
 import type { ManifestLine } from './manifest.ts'
 import {
   existsOrIsLink,
-  hasUnsupportedCharacter,
+  expandHome,
   isDirectory,
   isInside,
   isLink,
   joinPath,
+  nameProblem,
+  relativeToHome,
   targetKey,
 } from './paths.ts'
+
+type PlannedLine = ManifestLine & { isDirectory: boolean }
 
 function isDirectorySource(context: Context, source: string) {
   const path = joinPath(context.repository, source)
@@ -19,43 +24,53 @@ function isDirectorySource(context: Context, source: string) {
   return isDirectory(path) && !isLink(path)
 }
 
-function addTarget(
-  context: Context,
-  plan: Plan,
-  source: string,
-  target: string
-) {
-  if (hasUnsupportedCharacter(target)) {
-    plan.problems.push(`conflict ${target}: a tab or newline in a name`)
+function touchesStateFile(context: Context, key: string) {
+  return (
+    key === context.stateKey ||
+    isInside(context.stateKey, key) ||
+    isInside(key, context.stateKey)
+  )
+}
+
+function addTarget(context: Context, plan: Plan, link: Link) {
+  const problem = nameProblem(link.target)
+
+  if (problem !== undefined) {
+    plan.problems.push(`conflict ${link.target}: ${problem}`)
     return
   }
 
-  const key = targetKey(target)
-  const plannedSource = plan.sourceByKey.get(key)
+  const key = targetKey(link.target)
+  const planned = plan.links.get(key)
 
-  if (plannedSource !== undefined) {
-    if (plannedSource !== source) {
+  if (planned !== undefined) {
+    if (planned.source !== link.source) {
       plan.problems.push(
-        `conflict ${target}: two sources, ${plannedSource} and ${source}`
+        `conflict ${link.target}: two sources, ${planned.source} and ${link.source}`
       )
     }
     return
   }
 
-  if (key === context.stateKey || isInside(context.stateKey, key)) {
-    plan.problems.push(`conflict ${target}: the state file`)
+  if (touchesStateFile(context, key)) {
+    plan.problems.push(`conflict ${link.target}: the state file`)
     return
   }
 
-  plan.sourceByKey.set(key, source)
-  plan.plannedSource.set(target, source)
+  plan.links.set(key, link)
 }
 
+// A folder that exists but cannot be read stops the run, so its links are
+// not pruned as if it were empty.
 function listNames(folder: string) {
   try {
     return readdirSync(folder).sort()
-  } catch {
-    return []
+  } catch (error) {
+    if (isMissingPathError(error)) {
+      return []
+    }
+
+    throw new DotfilesError(`cannot read ${folder}: ${describe(error)}`)
   }
 }
 
@@ -69,8 +84,13 @@ function segmentMatcher(segment: string) {
   const pattern = new RegExp(`^${escaped}$`, 's')
   const allowsHidden = segment.startsWith('.')
 
-  return (name: string) =>
-    (allowsHidden || !name.startsWith('.')) && pattern.test(name)
+  return (name: string) => {
+    if (name.startsWith('.') && !allowsHidden) {
+      return false
+    }
+
+    return pattern.test(name)
+  }
 }
 
 function expandFolders(home: string, relativeParent: string) {
@@ -93,12 +113,8 @@ function expandFolders(home: string, relativeParent: string) {
   return folders.filter(isDirectory)
 }
 
-function relativeToHome(context: Context, path: string) {
-  return path === context.home ? '' : path.slice(context.home.length + 1)
-}
-
 function expandTargets(context: Context, target: string) {
-  const relativeParent = relativeToHome(context, dirname(target))
+  const relativeParent = relativeToHome(context.home, dirname(target))
 
   if (!relativeParent.includes('*')) {
     return [target]
@@ -113,53 +129,52 @@ function expandTargets(context: Context, target: string) {
 function planDirectory(
   context: Context,
   plan: Plan,
+  trackedFiles: string[],
   claimed: Set<string>,
-  line: ManifestLine & { targetPath: string }
+  line: PlannedLine
 ) {
-  if (relativeToHome(context, line.targetPath).includes('*')) {
+  const targetFolder = expandHome(context.home, line.target)
+
+  if (relativeToHome(context.home, targetFolder).includes('*')) {
     plan.problems.push(
-      `conflict ${line.targetPath}: a directory source cannot use a glob target`
+      `conflict ${targetFolder}: a directory source cannot use a glob target`
     )
     return
   }
 
   const prefix = `${line.source}/`
 
-  for (const file of context.trackedFiles) {
+  for (const file of trackedFiles) {
     if (!file.startsWith(prefix) || claimed.has(file)) {
       continue
     }
 
     const source = joinPath(context.repository, file)
-    const target = joinPath(line.targetPath, file.slice(prefix.length))
+    const target = joinPath(targetFolder, file.slice(prefix.length))
+    const problem = nameProblem(file)
+
+    if (problem !== undefined) {
+      plan.problems.push(`conflict ${target}: ${problem}`)
+      continue
+    }
 
     if (!existsOrIsLink(source)) {
       plan.problems.push(`missing ${target}: no source ${source}`)
       continue
     }
 
-    addTarget(context, plan, source, target)
+    addTarget(context, plan, { target, source })
   }
 }
 
-function planLine(
-  context: Context,
-  plan: Plan,
-  claimed: Set<string>,
-  line: ManifestLine
-) {
-  if (line.target === '-') {
-    return
-  }
-
-  const targetPath = context.home + line.target.slice(1)
-
-  if (isDirectorySource(context, line.source)) {
-    planDirectory(context, plan, claimed, { ...line, targetPath })
-    return
-  }
-
+function planFile(context: Context, plan: Plan, line: PlannedLine) {
+  const targetPath = expandHome(context.home, line.target)
   const source = joinPath(context.repository, line.source)
+
+  if (line.target === '~') {
+    plan.problems.push(`conflict ${targetPath}: a file line cannot target HOME`)
+    return
+  }
 
   if (!existsOrIsLink(source)) {
     plan.problems.push(`missing ${targetPath}: no source ${source}`)
@@ -167,20 +182,16 @@ function planLine(
   }
 
   for (const target of expandTargets(context, targetPath)) {
-    addTarget(context, plan, source, target)
+    addTarget(context, plan, { target, source })
   }
 }
 
-function addNestedParents(
-  keys: Iterable<string>,
-  planned: Map<string, string>,
-  nested: Set<string>
-) {
-  for (const key of keys) {
-    let parent = key.slice(0, key.lastIndexOf('/'))
+function addNestedParents(paths: Set<string>, nested: Set<string>) {
+  for (const path of paths) {
+    let parent = path.slice(0, path.lastIndexOf('/'))
 
     while (parent !== '') {
-      if (planned.has(parent)) {
+      if (paths.has(parent)) {
         nested.add(parent)
       }
       parent = parent.slice(0, parent.lastIndexOf('/'))
@@ -191,9 +202,10 @@ function addNestedParents(
 // Finds a planned target inside another, by its real path or as written.
 function findNestedTargets(plan: Plan) {
   const nested = new Set<string>()
+  const targets = [...plan.links.values()].map((link) => link.target)
 
-  addNestedParents(plan.sourceByKey.keys(), plan.sourceByKey, nested)
-  addNestedParents(plan.plannedSource.keys(), plan.plannedSource, nested)
+  addNestedParents(new Set(plan.links.keys()), nested)
+  addNestedParents(new Set(targets), nested)
 
   for (const parent of nested) {
     plan.problems.push(`conflict ${parent}: another target is inside it`)
@@ -202,21 +214,29 @@ function findNestedTargets(plan: Plan) {
 
 export function buildPlan(
   context: Context,
-  lines: ManifestLine[],
-  problems: string[]
+  trackedFiles: string[],
+  lines: ManifestLine[]
 ) {
-  const plan: Plan = {
-    problems: [...problems],
-    sourceByKey: new Map(),
-    plannedSource: new Map(),
-  }
-  const fileLines = lines.filter(
-    (line) => !isDirectorySource(context, line.source)
-  )
-  const claimed = new Set(fileLines.map((line) => line.source))
+  const plan: Plan = { problems: [], links: new Map() }
+  const plannedLines = lines.map((line) => ({
+    ...line,
+    isDirectory: isDirectorySource(context, line.source),
+  }))
+  const fileSources = plannedLines
+    .filter((line) => !line.isDirectory)
+    .map((line) => line.source)
+  const claimed = new Set(fileSources)
 
-  for (const line of lines) {
-    planLine(context, plan, claimed, line)
+  for (const line of plannedLines) {
+    if (line.target === '-') {
+      continue
+    }
+
+    if (line.isDirectory) {
+      planDirectory(context, plan, trackedFiles, claimed, line)
+    } else {
+      planFile(context, plan, line)
+    }
   }
 
   findNestedTargets(plan)

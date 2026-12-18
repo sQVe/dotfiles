@@ -6,7 +6,7 @@
 // comma-separated list. A directory source links each tracked file inside it.
 // A file line wins over a directory line for the same file, and the target "-"
 // leaves the file unlinked. A "*" in a file line's target folder matches
-// existing directories.
+// existing directories, and no other glob character is allowed.
 //
 // A planned target that already links into the repository is adopted. Every
 // planned link is recorded in the state file, and only a recorded link that
@@ -17,58 +17,31 @@
 import { execFileSync } from 'node:child_process'
 import { realpathSync } from 'node:fs'
 import { homedir, hostname } from 'node:os'
-import { join } from 'node:path'
+import { isAbsolute, join } from 'node:path'
 
 import { applyActions } from './apply.ts'
-import { planActions, recordedLinks } from './classify.ts'
-import type { Context, Situation } from './context.ts'
+import { planActions } from './classify.ts'
+import type { Action, Context, Situation } from './context.ts'
 import { DotfilesError } from './errors.ts'
 import { readManifest } from './manifest.ts'
-import {
-  hasUnsupportedCharacter,
-  isFile,
-  resolvePath,
-  targetKey,
-} from './paths.ts'
+import { isFile, nameProblem, resolvePath, targetKey } from './paths.ts'
 import { buildPlan } from './plan.ts'
-import { createPendingState, readState, writeState } from './state.ts'
+import {
+  linksBeforeApply,
+  linksToRecord,
+  readState,
+  writeState,
+} from './state.ts'
 
-const usage = `usage: dotfiles link [--dry-run] [--host <name>]
-       dotfiles status [--host <name>]`
+type Options = { dryRun: boolean; host: string }
 
-type Arguments = { command: 'link' | 'status'; dryRun: boolean; host: string }
+type Command = {
+  usage: string
+  allowsDryRun: boolean
+  run: (options: Options) => number
+}
 
 class UsageError extends Error {}
-
-function parseArguments(values: string[]): Arguments {
-  let command: Arguments['command'] | undefined
-  let dryRun = false
-  let host = hostname()
-  const pending = [...values]
-
-  while (pending.length > 0) {
-    const value = pending.shift()
-
-    if (value === '--host' && pending.length > 0) {
-      host = pending.shift() ?? host
-    } else if (value === '--dry-run') {
-      dryRun = true
-    } else if (
-      (value === 'link' || value === 'status') &&
-      command === undefined
-    ) {
-      command = value
-    } else {
-      throw new UsageError()
-    }
-  }
-
-  if (command === undefined || (command === 'status' && dryRun)) {
-    throw new UsageError()
-  }
-
-  return { command, dryRun, host }
-}
 
 function listTrackedFiles(repository: string) {
   try {
@@ -84,78 +57,89 @@ function listTrackedFiles(repository: string) {
   }
 }
 
-function createContext(host: string): Context {
+// Follows the XDG rule that a relative XDG_STATE_HOME is ignored.
+function stateFolder(home: string) {
+  const configured = process.env['XDG_STATE_HOME'] ?? ''
+
+  return isAbsolute(configured) ? configured : join(home, '.local/state')
+}
+
+function createContext(): Context {
   const repository = realpathSync(join(import.meta.dirname, '../..'))
   const home = process.env['HOME'] ?? homedir()
-  const stateHome = process.env['XDG_STATE_HOME'] || join(home, '.local/state')
-  const state = join(stateHome, 'dotfiles/links')
+  const state = join(stateFolder(home), 'dotfiles/links')
+  const problem = nameProblem(repository)
 
-  if (hasUnsupportedCharacter(repository)) {
-    throw new DotfilesError(
-      `a tab or newline in the checkout path ${repository}`
-    )
+  if (problem !== undefined) {
+    throw new DotfilesError(`the checkout path ${repository}: ${problem}`)
   }
 
   return {
     repository,
     home,
     realHome: resolvePath(home),
-    host,
     state,
     stateKey: targetKey(state),
-    trackedFiles: [],
   }
 }
 
 function prepare(host: string) {
-  const context = createContext(host)
+  const context = createContext()
   const manifest = join(context.repository, 'links.conf')
 
   if (!isFile(manifest)) {
     throw new DotfilesError(`missing manifest: ${manifest}`)
   }
 
-  context.trackedFiles = listTrackedFiles(context.repository)
-  const { lines, problems } = readManifest(manifest, host)
-  const plan = buildPlan(context, lines, problems)
+  const trackedFiles = listTrackedFiles(context.repository)
+  const { lines, problems: manifestProblems } = readManifest(manifest, host)
+  const plan = buildPlan(context, trackedFiles, lines)
   const situation: Situation = {
     context,
     plan,
     recorded: readState(context.state),
   }
   const { actions, problems: conflicts } = planActions(situation)
-  plan.problems.push(...conflicts)
+  const problems = [...manifestProblems, ...plan.problems, ...conflicts]
 
-  return { situation, actions }
+  return { situation, actions, problems }
 }
 
-function run(values: string[]) {
-  const { command, dryRun, host } = parseArguments(values)
-  const { situation, actions } = prepare(host)
-  const { problems } = situation.plan
-
-  for (const line of [
-    ...problems,
-    ...actions.map((action) => `${action.kind} ${action.target}`),
-  ]) {
-    console.log(line)
+function report(problems: string[], actions: Action[]) {
+  for (const problem of problems) {
+    console.log(problem)
   }
 
-  if (command === 'status') {
-    return problems.length === 0 && actions.length === 0 ? 0 : 1
+  for (const action of actions) {
+    console.log(`${action.kind} ${action.target}`)
   }
+}
+
+function status(options: Options) {
+  const { actions, problems } = prepare(options.host)
+
+  report(problems, actions)
+
+  return problems.length === 0 && actions.length === 0 ? 0 : 1
+}
+
+function link(options: Options) {
+  const { situation, actions, problems } = prepare(options.host)
+  const { state } = situation.context
+
+  report(problems, actions)
 
   if (problems.length > 0) {
     return 1
   }
 
-  if (dryRun) {
+  if (options.dryRun) {
     return 0
   }
 
-  const pending = createPendingState(situation.context.state)
+  writeState(state, linksBeforeApply(situation))
   const failures = applyActions(situation, actions)
-  writeState(situation.context.state, pending, recordedLinks(situation))
+  writeState(state, linksToRecord(situation))
 
   if (failures > 0) {
     throw new DotfilesError('some links failed; run dotfiles status')
@@ -164,9 +148,60 @@ function run(values: string[]) {
   return 0
 }
 
+const commands = {
+  link: {
+    usage: 'link [--dry-run] [--host <name>]',
+    allowsDryRun: true,
+    run: link,
+  },
+  status: { usage: 'status [--host <name>]', allowsDryRun: false, run: status },
+} satisfies Record<string, Command>
+
+type CommandName = keyof typeof commands
+
+const usage = `usage: ${Object.values(commands)
+  .map((command) => `dotfiles ${command.usage}`)
+  .join('\n       ')}`
+
+function isCommandName(value: string): value is CommandName {
+  return Object.hasOwn(commands, value)
+}
+
+function parseArguments(values: string[]) {
+  const pending = [...values]
+  const options: Options = { dryRun: false, host: hostname() }
+  let name: CommandName | undefined
+
+  while (pending.length > 0) {
+    const value = pending.shift() ?? ''
+
+    if (value === '--host') {
+      options.host = pending.shift() ?? ''
+    } else if (value === '--dry-run') {
+      options.dryRun = true
+    } else if (name === undefined && isCommandName(value)) {
+      name = value
+    } else {
+      throw new UsageError()
+    }
+  }
+
+  if (name === undefined || options.host === '') {
+    throw new UsageError()
+  }
+
+  if (options.dryRun && !commands[name].allowsDryRun) {
+    throw new UsageError()
+  }
+
+  return { command: commands[name], options }
+}
+
 function main() {
   try {
-    return run(process.argv.slice(2))
+    const { command, options } = parseArguments(process.argv.slice(2))
+
+    return command.run(options)
   } catch (error) {
     if (error instanceof UsageError) {
       console.error(usage)
