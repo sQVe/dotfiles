@@ -1,0 +1,21 @@
+# Links for bin/dotfiles: <hosts> <source> <target>
+# See bin/dotfiles for the rules.
+
+shredder  config                        ~/.config
+shredder  gnupg                         ~/.gnupg
+shredder  local                         ~/.local
+shredder  mailcap                       ~/.mailcap
+
+shredder  config/zsh/zimrc              ~/.config/zsh/.zimrc
+shredder  config/zsh/zshenv             ~/.config/zsh/.zshenv
+shredder  config/zsh/zshrc              ~/.config/zsh/.zshrc
+shredder  config/cargo/config.toml      ~/dev/cargo/config.toml
+
+# Linked at the Fyr cutover, see README.
+*         config/agents/preferences.md  -
+
+# For hosts without the laptop's pam_env.conf.
+*         config/zsh/host-zshenv        -
+
+# scripts/niri/init.sh and scripts/noctalia/keep-creds.sh switch this link.
+*         gnupg/gpg-agent.conf          -
