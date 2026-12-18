@@ -167,7 +167,6 @@ test('the shipped manifest plans nothing on bullerbyn before the cutover', (cont
   assert.equal(run.output, '')
 })
 
-// Reads the rcm cleanup commands from the README.
 function readmeCleanup() {
   const lines = readFileSync(join(shippedRepository, 'README'), 'utf8').split(
     '\n'
