@@ -1,1 +1,31 @@
 sQVe dotfiles
+
+Agent preferences
+=================
+
+Clone the full repository at ~/.dotfiles on each host. On bullerbyn, use
+git clone https://github.com/sQVe/dotfiles.git ~/.dotfiles and skip rcup.
+
+Before linking, retire Fyr rule installation on that host. Fyr follows the
+Codex link and could write into the shared file. Back up existing rules
+outside the harness directories. Move aside only verified Fyr files and
+links. Preserve unrelated instructions and migrate any other rules still
+needed before replacing AGENTS.md.
+
+Run once on each host, for existing accounts only. These commands refuse
+to replace files. Keep shredder's work links to the personal targets.
+
+    preferences="$HOME/.dotfiles/config/agents/preferences.md"
+    ln -sT "$preferences" ~/.codex/AGENTS.md
+    ln -sT "$preferences" ~/.claude/rules/preferences.md
+    ln -sT "$preferences" ~/.gemini/config/rules/preferences.md
+
+On bullerbyn the work accounts have separate targets. Also run these
+commands in the same shell.
+
+    ln -sT "$preferences" ~/.codex_work/AGENTS.md
+    ln -sT "$preferences" ~/.claude_work/rules/preferences.md
+
+Keep the always_on header for Antigravity. Edit the shared file once,
+commit and push it, then run git -C ~/.dotfiles pull --ff-only on the
+other host. Start fresh sessions to load the updated preferences.
