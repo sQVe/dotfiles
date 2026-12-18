@@ -4,22 +4,24 @@ Setup
 =====
 
 Clone the repository at ~/.dotfiles on each host, then link the files that
-the links manifest names for that host. The tool links below a top folder
-in HOME, such as ~/.config, only when that folder exists, so create the
-top folders the host's lines use first. These are shredder's.
+the links manifest names for that host. The tool needs Node.js 24 or later.
+It links below a top folder in HOME, such as ~/.config, only when that
+folder exists, so create the top folders the host's lines use first. These
+are shredder's.
 
+    sudo pacman -S --needed git nodejs
     git clone https://github.com/sQVe/dotfiles.git ~/.dotfiles
     mkdir -p ~/.config ~/.local ~/dev
     mkdir -m 700 ~/.gnupg
-    ~/.dotfiles/bin/dotfiles link --dry-run
-    ~/.dotfiles/bin/dotfiles link
+    ~/.dotfiles/bin/dotfiles.ts link --dry-run
+    ~/.dotfiles/bin/dotfiles.ts link
 
 The tool refuses to replace a real file or a link that points outside the
 repository. It then reports the conflict and changes nothing. Move the file
 aside or delete it, and run it again.
 
-Run dotfiles status to see missing, stale and conflicting links. Run
-bin/dotfiles.test.sh after changing the tool.
+Run dotfiles status to see missing, stale and conflicting links. After
+changing the tool, run pnpm install once, then pnpm check and pnpm test.
 
 Moving from rcm
 ===============
@@ -34,7 +36,11 @@ point at the repository file rcm linked them to.
         ~/.share/nvm/default-packages \
         ~/.share/gtksourceview-2.0/styles/sqve.xml; do
         [ -L "$old" ] || continue
-        [ "$(realpath -m -- "$old")" = "$HOME/.dotfiles/${old#"$HOME"/.}" ] &&
+        case "$old" in
+            "$HOME"/.share/*) source="local/share/${old#"$HOME"/.share/}" ;;
+            *) source="${old#"$HOME"/.}" ;;
+        esac
+        [ "$(realpath -m -- "$old")" = "$HOME/.dotfiles/$source" ] &&
             rm -- "$old"
     done
     rmdir -p ~/.share/nvm ~/.share/gtksourceview-2.0/styles 2>/dev/null
