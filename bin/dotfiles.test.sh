@@ -54,6 +54,14 @@ fail() {
   return 1
 }
 
+is_real_directory() {
+  [ -d "$1" ] && [ ! -L "$1" ]
+}
+
+is_real_file() {
+  [ -f "$1" ] && [ ! -L "$1" ]
+}
+
 expect_link() {
   local target="$1" source="$2"
 
@@ -95,7 +103,7 @@ EOF
 
   run_dotfiles link
 
-  [ -d "${home}/.config/kitty" ] && [ ! -L "${home}/.config/kitty" ] || fail "kitty is not a real directory"
+  is_real_directory "${home}/.config/kitty" || fail "kitty is not a real directory"
   expect_link "${home}/.config/kitty/kitty.conf" "${repository}/config/kitty/kitty.conf"
   expect_link "${home}/.config/kitty/themes/latte.conf" "${repository}/config/kitty/themes/latte.conf"
   [ ! -e "${home}/.config/kitty/cache" ] || fail "linked an untracked file"
@@ -120,7 +128,7 @@ EOF
 test_link_expands_a_glob_over_existing_directories_once_each() {
   setup "${FUNCNAME[0]}" agents/preferences.md
   mkdir -p "${home}/.t3/one/rules" "${home}/.t3/two/rules" "${home}/.gemini/rules"
-  ln -s "${home}/.gemini/rules" "${home}/.t3/shared"
+  ln -s "${home}/.gemini" "${home}/.t3/shared"
   manifest << 'EOF'
 * agents/preferences.md ~/.gemini/rules/preferences.md
 * agents/preferences.md ~/.t3/*/rules/preferences.md
@@ -130,6 +138,7 @@ EOF
   run_dotfiles link
 
   [ "${status}" -eq 0 ] || fail "exit ${status}: ${output}"
+  [ "$(grep -c '^link ' <<< "${output}")" -eq 3 ] || fail "want 3 links: ${output}"
   expect_link "${home}/.t3/one/rules/preferences.md" "${repository}/agents/preferences.md"
   expect_link "${home}/.t3/two/rules/preferences.md" "${repository}/agents/preferences.md"
   expect_link "${home}/.gemini/rules/preferences.md" "${repository}/agents/preferences.md"
@@ -147,8 +156,7 @@ EOF
   run_dotfiles link
 
   [ "${status}" -eq 0 ] || fail "exit ${status}: ${output}"
-  [ -f "${repository}/config/hex/settings.json" ] && [ ! -L "${repository}/config/hex/settings.json" ] ||
-    fail "replaced the repository file"
+  is_real_file "${repository}/config/hex/settings.json" || fail "replaced the repository file"
   [ "$(cat "${repository}/config/hex/settings.json")" = "config/hex/settings.json" ] || fail "changed the repository file"
 }
 
@@ -203,6 +211,7 @@ test_link_prunes_a_recorded_link_that_left_the_manifest() {
 * b ~/b
 EOF
   run_dotfiles link
+  git -C "${repository}" rm -qf b
   manifest << 'EOF'
 * a ~/a
 EOF
@@ -284,6 +293,260 @@ EOF
   run_dotfiles link
   run_dotfiles status
   [ "${status}" -eq 0 ] || fail "exit ${status} when done: ${output}"
+}
+
+test_link_keeps_two_targets_of_one_source_across_runs() {
+  setup "${FUNCNAME[0]}" a
+  manifest << 'EOF'
+* a ~/x
+* a ~/y
+EOF
+
+  run_dotfiles link
+  run_dotfiles link
+
+  [ "${status}" -eq 0 ] || fail "exit ${status}: ${output}"
+  [ -z "${output}" ] || fail "second run changed links: ${output}"
+  expect_link "${home}/x" "${repository}/a"
+  expect_link "${home}/y" "${repository}/a"
+}
+
+test_link_refuses_a_recorded_link_that_now_points_outside_the_repository() {
+  setup "${FUNCNAME[0]}" a
+  echo foreign > "${root}/${FUNCNAME[0]}/foreign"
+  manifest << 'EOF'
+* a ~/a
+EOF
+  run_dotfiles link
+  ln -sfn "${root}/${FUNCNAME[0]}/foreign" "${home}/a"
+
+  run_dotfiles link
+
+  [ "${status}" -eq 1 ] || fail "exit ${status}, want 1"
+  expect_link "${home}/a" "${root}/${FUNCNAME[0]}/foreign"
+}
+
+test_link_refuses_a_link_that_leaves_the_repository_through_dot_dot() {
+  setup "${FUNCNAME[0]}" a
+  echo foreign > "${root}/${FUNCNAME[0]}/foreign"
+  ln -s "${repository}/../foreign" "${home}/a"
+  manifest << 'EOF'
+* a ~/a
+EOF
+
+  run_dotfiles link
+
+  [ "${status}" -eq 1 ] || fail "exit ${status}, want 1"
+  expect_link "${home}/a" "${repository}/../foreign"
+}
+
+test_link_replaces_a_relative_link_into_the_repository() {
+  setup "${FUNCNAME[0]}" a old
+  ln -s ../repo/old "${home}/a"
+  manifest << 'EOF'
+* a ~/a
+EOF
+
+  run_dotfiles link
+
+  [ "${status}" -eq 0 ] || fail "exit ${status}: ${output}"
+  expect_link "${home}/a" "${repository}/a"
+}
+
+test_link_keeps_a_target_whose_path_moved_from_a_linked_parent() {
+  setup "${FUNCNAME[0]}" a
+  mkdir -p "${home}/real"
+  ln -s "${home}/real" "${home}/alias"
+  manifest << 'EOF'
+* a ~/alias/a
+EOF
+  run_dotfiles link
+  manifest << 'EOF'
+* a ~/real/a
+EOF
+
+  run_dotfiles link
+
+  [ "${status}" -eq 0 ] || fail "exit ${status}: ${output}"
+  expect_link "${home}/real/a" "${repository}/a"
+}
+
+test_link_stops_without_pruning_when_git_fails() {
+  setup "${FUNCNAME[0]}" config/a
+  manifest << 'EOF'
+* config ~/.config
+EOF
+  run_dotfiles link
+  echo corrupt > "${repository}/.git/index"
+
+  run_dotfiles link
+
+  [ "${status}" -ne 0 ] || fail "exit 0 after git failed"
+  expect_link "${home}/.config/a" "${repository}/config/a"
+}
+
+test_link_reads_a_last_line_without_a_newline() {
+  setup "${FUNCNAME[0]}" a b
+  printf '* a ~/a\n* b ~/b' > "${repository}/links"
+  git -C "${repository}" add links
+
+  run_dotfiles link
+
+  expect_link "${home}/b" "${repository}/b"
+}
+
+test_link_expands_a_glob_under_a_home_with_spaces() {
+  setup "${FUNCNAME[0]}" a
+  home="${root}/${FUNCNAME[0]}/my home"
+  mkdir -p "${home}/.t3/one/rules"
+  manifest << 'EOF'
+* a ~/.t3/*/rules/a
+EOF
+
+  run_dotfiles link
+
+  [ "${status}" -eq 0 ] || fail "exit ${status}: ${output}"
+  expect_link "${home}/.t3/one/rules/a" "${repository}/a"
+}
+
+test_link_refuses_a_glob_target_for_a_directory_source() {
+  setup "${FUNCNAME[0]}" config/a
+  mkdir -p "${home}/one"
+  manifest << 'EOF'
+* config ~/*/config
+EOF
+
+  run_dotfiles link
+
+  [ "${status}" -ne 0 ] || fail "exit 0"
+  [ ! -e "${home}/*" ] || fail "created a literal * directory"
+  [ ! -e "${home}/one/config" ] || fail "linked a directory source through a glob"
+}
+
+test_link_refuses_two_sources_for_one_target() {
+  setup "${FUNCNAME[0]}" a b
+  manifest << 'EOF'
+* a ~/x
+* b ~/x
+EOF
+
+  run_dotfiles link
+
+  [ "${status}" -eq 1 ] || fail "exit ${status}, want 1"
+  [ ! -e "${home}/x" ] || fail "linked one of two sources"
+}
+
+test_link_refuses_a_target_whose_parent_is_a_file() {
+  setup "${FUNCNAME[0]}" a b
+  echo mine > "${home}/dir"
+  manifest << 'EOF'
+* a ~/a
+* b ~/dir/b
+EOF
+
+  run_dotfiles link
+
+  [ "${status}" -eq 1 ] || fail "exit ${status}, want 1"
+  [ ! -e "${home}/a" ] || fail "linked a despite the conflict"
+  [ "$(cat "${home}/dir")" = "mine" ] || fail "changed the file"
+}
+
+test_link_refuses_a_missing_source() {
+  setup "${FUNCNAME[0]}" a config/b
+  rm "${repository}/config/b"
+  manifest << 'EOF'
+* a ~/a
+* missing ~/missing
+* config ~/.config
+EOF
+
+  run_dotfiles link
+
+  [ "${status}" -eq 1 ] || fail "exit ${status}, want 1"
+  [[ "${output}" == *"${home}/missing"* ]] || fail "no report for the missing row: ${output}"
+  [[ "${output}" == *"${home}/.config/b"* ]] || fail "no report for the deleted file: ${output}"
+  [ ! -e "${home}/a" ] || fail "linked a despite the missing sources"
+}
+
+test_link_changes_nothing_when_the_state_cannot_be_written() {
+  setup "${FUNCNAME[0]}" a
+  mkdir -p "${home}/.local"
+  echo blocker > "${home}/.local/state"
+  manifest << 'EOF'
+* a ~/a
+EOF
+
+  run_dotfiles link
+
+  [ "${status}" -ne 0 ] || fail "exit 0"
+  [ ! -e "${home}/a" ] || fail "linked without a state record"
+}
+
+test_link_lets_edits_through_a_link_reach_the_repository() {
+  setup "${FUNCNAME[0]}" a
+  manifest << 'EOF'
+* a ~/a
+EOF
+  run_dotfiles link
+
+  echo edited >> "${home}/a"
+
+  [ "$(tail -1 "${repository}/a")" = "edited" ] || fail "edit did not reach the repository"
+}
+
+test_link_runs_a_linked_executable() {
+  setup "${FUNCNAME[0]}"
+  printf '#!/bin/sh\necho ran\n' > "${repository}/tool.sh"
+  chmod +x "${repository}/tool.sh"
+  git -C "${repository}" add tool.sh
+  manifest << 'EOF'
+* tool.sh ~/tool.sh
+EOF
+  run_dotfiles link
+
+  expect_link "${home}/tool.sh" "${repository}/tool.sh"
+  [ "$("${home}/tool.sh")" = "ran" ] || fail "the linked executable did not run"
+}
+
+test_status_rejects_dry_run() {
+  setup "${FUNCNAME[0]}" a
+  manifest << 'EOF'
+* a ~/a
+EOF
+
+  run_dotfiles status --dry-run
+
+  [ "${status}" -eq 2 ] || fail "exit ${status}, want 2"
+}
+
+plan_shipped_manifest() {
+  local host="$1"
+
+  status=0
+  HOME="${home}" XDG_STATE_HOME="${home}/.local/state" \
+    "${script}" link --dry-run --host "${host}" > "${root}/output" 2>&1 || status=$?
+  output="$(cat "${root}/output")"
+}
+
+test_shipped_manifest_plans_no_conflict_on_shredder() {
+  home="${root}/${FUNCNAME[0]}/home"
+  mkdir -p "${home}"
+
+  plan_shipped_manifest shredder
+
+  [ "${status}" -eq 0 ] || fail "exit ${status}: ${output}"
+  [[ "${output}" == *"link ${home}/.config/zsh/.zshrc"* ]] || fail "no zshrc link planned"
+  [ -z "$(ls -A "${home}")" ] || fail "dry run wrote into HOME"
+}
+
+test_shipped_manifest_plans_nothing_on_bullerbyn_before_the_cutover() {
+  home="${root}/${FUNCNAME[0]}/home"
+  mkdir -p "${home}"
+
+  plan_shipped_manifest bullerbyn
+
+  [ "${status}" -eq 0 ] || fail "exit ${status}: ${output}"
+  [ -z "${output}" ] || fail "planned links: ${output}"
 }
 
 cases=()
