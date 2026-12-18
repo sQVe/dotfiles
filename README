@@ -4,9 +4,13 @@ Setup
 =====
 
 Clone the repository at ~/.dotfiles on each host, then link the files that
-the links manifest names for that host.
+the links manifest names for that host. The tool links below a top folder
+in HOME, such as ~/.config, only when that folder exists, so create the
+top folders the host's lines use first. These are shredder's.
 
     git clone https://github.com/sQVe/dotfiles.git ~/.dotfiles
+    mkdir -p ~/.config ~/.local ~/dev
+    mkdir -m 700 ~/.gnupg
     ~/.dotfiles/bin/dotfiles link --dry-run
     ~/.dotfiles/bin/dotfiles link
 
@@ -22,7 +26,7 @@ Moving from rcm
 
 Run once on shredder after dotfiles link succeeds. It removes the links
 rcm made that the manifest no longer names, and only those that still
-point into the repository.
+point at the repository file rcm linked them to.
 
     for old in ~/.config/cargo/config.toml ~/.config/rcrc \
         ~/.config/zsh/host-zshenv ~/.config/zsh/zimrc \
@@ -30,7 +34,8 @@ point into the repository.
         ~/.share/nvm/default-packages \
         ~/.share/gtksourceview-2.0/styles/sqve.xml; do
         [ -L "$old" ] || continue
-        [[ "$(realpath -m -- "$old")" == "$HOME/.dotfiles/"* ]] && rm -- "$old"
+        [ "$(realpath -m -- "$old")" = "$HOME/.dotfiles/${old#"$HOME"/.}" ] &&
+            rm -- "$old"
     done
     rmdir -p ~/.share/nvm ~/.share/gtksourceview-2.0/styles 2>/dev/null
 
@@ -61,8 +66,9 @@ instructions and migrate any other rules needed before replacing AGENTS.md.
 In links, replace the config/agents/preferences.md line that ends in "-"
 with these lines. Keep shredder's work links to the personal targets. The
 glob line links each T3 profile on bullerbyn once, and skips a profile whose
-rules directory is the shared Gemini one. dotfiles link creates any missing
-folder, so keep only the lines for accounts that exist on each host.
+rules directory is the shared Gemini one. dotfiles link refuses a line
+whose top folder, such as ~/.codex_work, is missing, so keep only the lines
+for accounts that exist on each host.
 
     *          config/agents/preferences.md  ~/.codex/AGENTS.md
     *          config/agents/preferences.md  ~/.claude/rules/preferences.md
