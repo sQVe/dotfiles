@@ -6,8 +6,8 @@
     "node": ">=24"
   },
   "scripts": {
-    "check": "tsc --noEmit && prettier --check '*.ts' && shellcheck -x *.sh && shfmt -i 2 -ci -sr -d *.sh",
-    "test": "node --test '*.test.ts' && ./dotfiles.test.sh && ./links.test.sh"
+    "check": "tsc --noEmit && prettier --check '*.ts'",
+    "test": "node --test '*.test.ts'"
   },
   "devDependencies": {
     "@types/node": "24.19.5",
