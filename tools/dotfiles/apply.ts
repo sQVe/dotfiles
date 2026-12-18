@@ -13,7 +13,7 @@ import { basename, dirname, join } from 'node:path'
 import { escapeReason, isOurs, isStale } from './classify.ts'
 import type { Action, Situation } from './context.ts'
 import { DotfilesError, describe } from './errors.ts'
-import { readLink, targetKey } from './paths.ts'
+import { existsOrIsLink, readLink, targetKey } from './paths.ts'
 
 type Aside = { folder: string; moved: string }
 
@@ -51,6 +51,11 @@ function removeAside(aside: Aside) {
 function restore(aside: Aside, target: string) {
   try {
     if (lstatSync(aside.moved).isDirectory()) {
+      // rename would replace an empty folder that appeared at the target.
+      if (existsOrIsLink(target)) {
+        throw new DotfilesError('something now exists there')
+      }
+
       renameSync(aside.moved, target)
       rmdirSync(aside.folder)
       return
@@ -69,6 +74,24 @@ function changedSincePlan(target: string) {
   return new DotfilesError(`${target} changed since the plan`)
 }
 
+// Puts the moved object back unless it is the one the plan expects,
+// also when the check itself fails.
+function expectAside(aside: Aside, target: string, isExpected: () => boolean) {
+  let expected = false
+
+  try {
+    expected = isExpected()
+  } catch (error) {
+    restore(aside, target)
+    throw error
+  }
+
+  if (!expected) {
+    restore(aside, target)
+    throw changedSincePlan(target)
+  }
+}
+
 function prune(situation: Situation, action: Action) {
   if (!isStale(situation, targetKey(action.target), action)) {
     throw changedSincePlan(action.target)
@@ -76,10 +99,11 @@ function prune(situation: Situation, action: Action) {
 
   const aside = moveAside(action.target)
 
-  if (readLink(aside.moved) !== action.source) {
-    restore(aside, action.target)
-    throw changedSincePlan(action.target)
-  }
+  expectAside(
+    aside,
+    action.target,
+    () => readLink(aside.moved) === action.source
+  )
 
   removeAside(aside)
 }
@@ -89,10 +113,9 @@ function replace(situation: Situation, action: Action) {
 
   const aside = moveAside(action.target)
 
-  if (!isOurs(situation, action.target, readLink(aside.moved))) {
-    restore(aside, action.target)
-    throw changedSincePlan(action.target)
-  }
+  expectAside(aside, action.target, () =>
+    isOurs(situation, action.target, readLink(aside.moved))
+  )
 
   try {
     symlinkSync(action.source, action.target)
@@ -108,6 +131,14 @@ function link(situation: Situation, action: Action) {
   ensureInsideHome(situation, action.target)
   mkdirSync(dirname(action.target), { recursive: true })
   symlinkSync(action.source, action.target)
+
+  // A parent can turn into a link between the check and the new link.
+  try {
+    ensureInsideHome(situation, action.target)
+  } catch (error) {
+    unlinkSync(action.target)
+    throw error
+  }
 }
 
 // Applies each action and returns how many failed. A failure does not stop
