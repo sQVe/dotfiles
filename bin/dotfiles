@@ -1,0 +1,238 @@
+#!/usr/bin/env bash
+
+# Links the files that the links manifest names for this host into HOME.
+#
+# usage: dotfiles link [--dry-run] [--host <name>]
+#        dotfiles status [--host <name>]
+#
+# Each manifest line is "<hosts> <source> <target>". Hosts is "*" or a
+# comma-separated list. A directory source links each tracked file inside it.
+# A file line wins over a directory line for the same file, and the target "-"
+# leaves the file unlinked. A "*" in the target's parent matches existing
+# directories.
+#
+# Links made are recorded in the state file. A recorded link that leaves the
+# manifest is removed. Links the tool did not record are never removed.
+
+set -uo pipefail
+
+repository="$(realpath -e -- "$(dirname -- "$0")/..")"
+manifest="${repository}/links"
+state="${XDG_STATE_HOME:-${HOME}/.local/state}/dotfiles/links"
+host="$(uname -n)"
+command=""
+dry_run=0
+
+usage() {
+  echo "usage: dotfiles link [--dry-run] [--host <name>]" >&2
+  echo "       dotfiles status [--host <name>]" >&2
+  exit 2
+}
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --host)
+      [ $# -ge 2 ] || usage
+      host="$2"
+      shift 2
+      ;;
+    --dry-run)
+      dry_run=1
+      shift
+      ;;
+    link | status)
+      command="$1"
+      shift
+      ;;
+    *)
+      usage
+      ;;
+  esac
+done
+
+[ -n "${command}" ] || usage
+[ -f "${manifest}" ] || {
+  echo "missing manifest: ${manifest}" >&2
+  exit 1
+}
+
+declare -A planned_source=()
+declare -A planned_key=()
+declare -A recorded_source=()
+declare -A claimed=()
+planned_targets=()
+
+host_matches() {
+  local hosts="$1"
+
+  [ "${hosts}" = "*" ] && return 0
+  [[ ",${hosts}," == *",${host},"* ]]
+}
+
+# Reads the manifest lines for this host as "source<TAB>target".
+host_lines() {
+  local hosts source target
+
+  while read -r hosts source target; do
+    [[ -z "${hosts}" || "${hosts}" == \#* ]] && continue
+    host_matches "${hosts}" || continue
+    printf '%s\t%s\n' "${source}" "${target}"
+  done < "${manifest}"
+}
+
+# Two globbed targets can name one file through a linked directory.
+plan() {
+  local source="$1" target="$2"
+  local key
+  key="$(realpath -m -- "${target}")"
+
+  [ -n "${planned_key[${key}]+set}" ] && return
+  planned_key["${key}"]=1
+  planned_source["${target}"]="${source}"
+  planned_targets+=("${target}")
+}
+
+expand_targets() {
+  local target="$1"
+  local parent
+  parent="$(dirname -- "${target}")"
+
+  if [[ "${parent}" != *"*"* ]]; then
+    echo "${target}"
+    return
+  fi
+
+  local directory
+  for directory in ${parent}; do
+    [ -d "${directory}" ] && echo "${directory}/$(basename -- "${target}")"
+  done
+}
+
+plan_line() {
+  local source="$1" target="$2"
+
+  [ "${target}" = "-" ] && return
+  target="${HOME}/${target#\~/}"
+
+  if [ -d "${repository}/${source}" ]; then
+    local file
+    while IFS= read -r -d '' file; do
+      [ -n "${claimed[${file}]+set}" ] && continue
+      plan "${repository}/${file}" "${target}/${file#"${source}"/}"
+    done < <(git -C "${repository}" ls-files -z -- "${source}")
+    return
+  fi
+
+  local expanded
+  while IFS= read -r expanded; do
+    plan "${repository}/${source}" "${expanded}"
+  done < <(expand_targets "${target}")
+}
+
+build_plan() {
+  local source target
+
+  while IFS=$'\t' read -r source target; do
+    [ -d "${repository}/${source}" ] || claimed["${source}"]=1
+  done < <(host_lines)
+
+  while IFS=$'\t' read -r source target; do
+    plan_line "${source}" "${target}"
+  done < <(host_lines)
+}
+
+read_state() {
+  [ -f "${state}" ] || return
+
+  local target source
+  while IFS=$'\t' read -r target source; do
+    recorded_source["${target}"]="${source}"
+  done < "${state}"
+}
+
+# A link the tool may replace: one into the repository or one it recorded.
+is_ours() {
+  local target="$1"
+
+  [ -n "${recorded_source[${target}]+set}" ] && return 0
+  [[ "$(readlink -- "${target}")" == "${repository}/"* ]]
+}
+
+# Prints "ok", "same", "link", "replace" or "conflict <reason>".
+classify() {
+  local target="$1" source="$2"
+
+  if [ -L "${target}" ] && [ "$(readlink -- "${target}")" = "${source}" ]; then
+    echo ok
+  elif [ ! -L "${target}" ] && [ "${target}" -ef "${source}" ]; then
+    echo same
+  elif [ ! -e "${target}" ] && [ ! -L "${target}" ]; then
+    echo link
+  elif [ -L "${target}" ] && is_ours "${target}"; then
+    echo replace
+  elif [ -L "${target}" ]; then
+    echo "conflict a link to $(readlink -- "${target}")"
+  else
+    echo "conflict a real file"
+  fi
+}
+
+is_stale() {
+  local target="$1"
+
+  [ -z "${planned_source[${target}]+set}" ] || return 1
+  [ -L "${target}" ] || return 1
+  [ "$(readlink -- "${target}")" = "${recorded_source[${target}]}" ]
+}
+
+build_plan
+read_state
+
+actions=()
+conflicts=0
+for target in "${planned_targets[@]}"; do
+  action="$(classify "${target}" "${planned_source[${target}]}")"
+
+  case "${action}" in
+    ok | same) ;;
+    conflict*)
+      echo "conflict ${target}: ${action#conflict }"
+      conflicts=$((conflicts + 1))
+      ;;
+    *) actions+=("${action} ${target}") ;;
+  esac
+done
+
+for target in "${!recorded_source[@]}"; do
+  is_stale "${target}" && actions+=("prune ${target}")
+done
+
+for action in "${actions[@]}"; do
+  echo "${action}"
+done
+
+if [ "${command}" = "status" ]; then
+  [ "${conflicts}" -eq 0 ] && [ ${#actions[@]} -eq 0 ]
+  exit
+fi
+
+[ "${conflicts}" -eq 0 ] || exit 1
+[ "${dry_run}" -eq 1 ] && exit 0
+
+for action in "${actions[@]}"; do
+  target="${action#* }"
+
+  case "${action}" in
+    prune*) rm -- "${target}" ;;
+    *)
+      mkdir -p -- "$(dirname -- "${target}")"
+      ln -sfn -- "${planned_source[${target}]}" "${target}"
+      ;;
+  esac
+done
+
+mkdir -p -- "$(dirname -- "${state}")"
+for target in "${planned_targets[@]}"; do
+  [ -L "${target}" ] && printf '%s\t%s\n' "${target}" "${planned_source[${target}]}"
+done > "${state}.tmp"
+mv -- "${state}.tmp" "${state}"
