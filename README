@@ -41,7 +41,8 @@ point at the repository file rcm linked them to.
             "$HOME"/.share/*) source="local/share/${old#"$HOME"/.share/}" ;;
             *) source="${old#"$HOME"/.}" ;;
         esac
-        [ "$(realpath -m -- "$old")" = "$HOME/.dotfiles/$source" ] &&
+        [ "$(realpath -m -- "$old")" = \
+            "$(realpath -m -- "$HOME/.dotfiles/$source")" ] &&
             rm -- "$old"
     done
     rmdir -p ~/.share/nvm ~/.share/gtksourceview-2.0/styles 2>/dev/null
