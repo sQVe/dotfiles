@@ -4,7 +4,7 @@ Setup
 =====
 
 Clone the repository at ~/.dotfiles on each host, then link the files that
-the links manifest names for that host. The tool needs Node.js 24 or later.
+links.conf names for that host. The tool needs Node.js 24 or later.
 It links below a top folder in HOME, such as ~/.config, only when that
 folder exists, so create the top folders the host's lines use first. These
 are shredder's.
@@ -13,15 +13,16 @@ are shredder's.
     git clone https://github.com/sQVe/dotfiles.git ~/.dotfiles
     mkdir -p ~/.config ~/.local ~/dev
     mkdir -m 700 ~/.gnupg
-    ~/.dotfiles/bin/dotfiles.ts link --dry-run
-    ~/.dotfiles/bin/dotfiles.ts link
+    ~/.dotfiles/tools/dotfiles/dotfiles.ts link --dry-run
+    ~/.dotfiles/tools/dotfiles/dotfiles.ts link
 
 The tool refuses to replace a real file or a link that points outside the
 repository. It then reports the conflict and changes nothing. Move the file
 aside or delete it, and run it again.
 
 Run dotfiles status to see missing, stale and conflicting links. After
-changing the tool, run pnpm install once, then pnpm check and pnpm test.
+changing the tool, run pnpm install, pnpm check and pnpm test in
+tools/dotfiles.
 
 Moving from rcm
 ===============
@@ -69,7 +70,7 @@ Back up rules outside the harness directories. Move aside only verified
 Fyr links and files, including those in T3 profiles. Preserve unrelated
 instructions and migrate any other rules needed before replacing AGENTS.md.
 
-In links, replace the config/agents/preferences.md line that ends in "-"
+In links.conf, replace the config/agents/preferences.md line that ends in "-"
 with these lines. Keep shredder's work links to the personal targets. The
 glob line links each T3 profile on bullerbyn once, and skips a profile whose
 rules directory is the shared Gemini one. dotfiles link refuses a line

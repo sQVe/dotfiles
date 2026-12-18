@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-// Links the files that the links manifest names for this host into HOME.
+// Links the files that links.conf names for this host into HOME.
 //
 // Each manifest line is "<hosts> <source> <target>". Hosts is "*" or a
 // comma-separated list. A directory source links each tracked file inside it.
@@ -19,19 +19,19 @@ import { realpathSync } from 'node:fs'
 import { homedir, hostname } from 'node:os'
 import { join } from 'node:path'
 
-import { applyActions } from './dotfiles/apply.ts'
-import { planActions, recordedLinks } from './dotfiles/classify.ts'
-import type { Context, Situation } from './dotfiles/context.ts'
-import { DotfilesError } from './dotfiles/errors.ts'
-import { readManifest } from './dotfiles/manifest.ts'
+import { applyActions } from './apply.ts'
+import { planActions, recordedLinks } from './classify.ts'
+import type { Context, Situation } from './context.ts'
+import { DotfilesError } from './errors.ts'
+import { readManifest } from './manifest.ts'
 import {
   hasUnsupportedCharacter,
   isFile,
   resolvePath,
   targetKey,
-} from './dotfiles/paths.ts'
-import { buildPlan } from './dotfiles/plan.ts'
-import { createPendingState, readState, writeState } from './dotfiles/state.ts'
+} from './paths.ts'
+import { buildPlan } from './plan.ts'
+import { createPendingState, readState, writeState } from './state.ts'
 
 const usage = `usage: dotfiles link [--dry-run] [--host <name>]
        dotfiles status [--host <name>]`
@@ -85,7 +85,7 @@ function listTrackedFiles(repository: string) {
 }
 
 function createContext(host: string): Context {
-  const repository = realpathSync(join(import.meta.dirname, '..'))
+  const repository = realpathSync(join(import.meta.dirname, '../..'))
   const home = process.env['HOME'] ?? homedir()
   const stateHome = process.env['XDG_STATE_HOME'] || join(home, '.local/state')
   const state = join(stateHome, 'dotfiles/links')
@@ -109,7 +109,7 @@ function createContext(host: string): Context {
 
 function prepare(host: string) {
   const context = createContext(host)
-  const manifest = join(context.repository, 'links')
+  const manifest = join(context.repository, 'links.conf')
 
   if (!isFile(manifest)) {
     throw new DotfilesError(`missing manifest: ${manifest}`)

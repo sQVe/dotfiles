@@ -24,9 +24,9 @@ setup() {
 
   repository="${root}/${name}/repo"
   home="${root}/${name}/home"
-  mkdir -p "${repository}/bin" "${home}/.config"
-  cp -- "${script}" "${repository}/bin/dotfiles.ts"
-  cp -R -- "$(dirname -- "${script}")/dotfiles" "${repository}/bin/dotfiles"
+  mkdir -p "${home}/.config"
+  mkdir -p "${repository}/tools/dotfiles"
+  cp -- "$(dirname -- "${script}")"/*.ts "${repository}/tools/dotfiles/"
   git -C "${repository}" init -q
 
   local file
@@ -39,14 +39,14 @@ setup() {
 }
 
 manifest() {
-  cat > "${repository}/links"
-  git -C "${repository}" add links
+  cat > "${repository}/links.conf"
+  git -C "${repository}" add links.conf
 }
 
 run_dotfiles() {
   status=0
   HOME="${home}" XDG_STATE_HOME="${home}/.local/state" \
-    "${repository}/bin/dotfiles.ts" "$@" --host shredder > "${root}/output" 2>&1 || status=$?
+    "${repository}/tools/dotfiles/dotfiles.ts" "$@" --host shredder > "${root}/output" 2>&1 || status=$?
   output="$(cat "${root}/output")"
 }
 
@@ -388,8 +388,8 @@ EOF
 
 test_link_reads_a_last_line_without_a_newline() {
   setup "${FUNCNAME[0]}" a b
-  printf '* a ~/a\n* b ~/b' > "${repository}/links"
-  git -C "${repository}" add links
+  printf '* a ~/a\n* b ~/b' > "${repository}/links.conf"
+  git -C "${repository}" add links.conf
 
   run_dotfiles link
 
@@ -728,7 +728,7 @@ test_link_stops_without_pruning_when_the_manifest_vanishes() {
 * a ~/a
 EOF
   run_dotfiles link
-  shim git "rm -f -- '${repository}/links'"
+  shim git "rm -f -- '${repository}/links.conf'"
 
   run_dotfiles link
 
@@ -985,7 +985,7 @@ test_link_stops_without_pruning_when_the_manifest_becomes_a_folder() {
 * a ~/a
 EOF
   run_dotfiles link
-  shim git "rm -f -- '${repository}/links' && mkdir -- '${repository}/links'"
+  shim git "rm -f -- '${repository}/links.conf' && mkdir -- '${repository}/links.conf'"
 
   run_dotfiles link
 
@@ -1005,7 +1005,7 @@ test_shipped_manifest_plans_no_conflict_on_shredder() {
 
 test_shipped_manifest_links_shredder_once_with_the_renamed_targets() {
   local shipped
-  shipped="$(realpath -- "$(dirname -- "${script}")/..")"
+  shipped="$(realpath -- "$(dirname -- "${script}")/../..")"
   shredder_home "${FUNCNAME[0]}"
 
   status=0
@@ -1028,7 +1028,7 @@ test_shipped_manifest_links_shredder_once_with_the_renamed_targets() {
 
 test_shipped_manifest_keeps_the_rcm_links_on_shredder() {
   local shipped file
-  shipped="$(realpath -- "$(dirname -- "${script}")/..")"
+  shipped="$(realpath -- "$(dirname -- "${script}")/../..")"
   shredder_home "${FUNCNAME[0]}"
 
   while IFS= read -r -d '' file; do
