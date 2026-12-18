@@ -626,6 +626,8 @@ EOF
 
   [ "${status}" -ne 0 ] || fail "exit 0 without a state file"
   [ -z "$(ls -A "${home}/.local/state/dotfiles/links")" ] || fail "wrote into the folder"
+  [ ! -e "${home}/a" ] || fail "linked before the state failed"
+  [ "$(ls -A "${home}/.local/state/dotfiles")" = links ] || fail "left a temporary state file"
 }
 
 test_link_accepts_a_tracked_link_as_a_source() {
@@ -708,6 +710,222 @@ EOF
   [ -L "${home}/a" ] || fail "pruned a link that points elsewhere"
 }
 
+# Puts a command first on PATH that runs the given shell code, then the real
+# command.
+shim() {
+  local name="$1" code="$2" real
+  real="$(command -v "${name}")"
+  mkdir -p "${root}/shims"
+  printf '#!/usr/bin/env bash\n%s\nexec %q "$@"\n' "${code}" "${real}" > "${root}/shims/${name}"
+  chmod +x "${root}/shims/${name}"
+  PATH="${root}/shims:${PATH}"
+}
+
+test_link_keeps_a_real_file_that_appears_before_the_write() {
+  setup "${FUNCNAME[0]}" a
+  manifest << 'EOF'
+* a ~/.config/a
+EOF
+  shim mkdir "echo mine > '${home}/.config/a'"
+
+  run_dotfiles link
+
+  [ "${status}" -eq 1 ] || fail "exit ${status}, want 1"
+  is_real_file "${home}/.config/a" || fail "replaced the real file"
+}
+
+test_link_stops_without_pruning_when_the_manifest_vanishes() {
+  setup "${FUNCNAME[0]}" a
+  manifest << 'EOF'
+* a ~/a
+EOF
+  run_dotfiles link
+  shim git "rm -f -- '${repository}/links'"
+
+  run_dotfiles link
+
+  [ "${status}" -eq 1 ] || fail "exit ${status}, want 1"
+  expect_link "${home}/a" "${repository}/a"
+}
+
+test_link_accepts_a_source_with_a_double_slash() {
+  setup "${FUNCNAME[0]}" config/a
+  manifest << 'EOF'
+* config ~/.config
+EOF
+  run_dotfiles link
+  manifest << 'EOF'
+* config// ~/.config
+EOF
+
+  run_dotfiles link
+
+  [ "${status}" -eq 0 ] || fail "exit ${status}: ${output}"
+  expect_link "${home}/.config/a" "${repository}/config/a"
+}
+
+test_link_refuses_a_double_slash_target_under_a_missing_top_folder() {
+  setup "${FUNCNAME[0]}" a
+  manifest << 'EOF'
+* a ~//.absent/a
+EOF
+
+  run_dotfiles link
+
+  [ "${status}" -eq 1 ] || fail "exit ${status}, want 1"
+  [ ! -e "${home}/.absent" ] || fail "created the absent top folder"
+}
+
+test_link_refuses_two_commands() {
+  setup "${FUNCNAME[0]}" a
+  manifest << 'EOF'
+* a ~/a
+EOF
+
+  run_dotfiles status link
+
+  [ "${status}" -eq 2 ] || fail "exit ${status}, want 2"
+  [ ! -e "${home}/a" ] || fail "linked a"
+}
+
+test_link_refuses_a_matching_link_outside_home() {
+  setup "${FUNCNAME[0]}" a
+  mkdir -p "${root}/${FUNCNAME[0]}/outside"
+  ln -s "${root}/${FUNCNAME[0]}/outside" "${home}/p"
+  ln -s "${repository}/a" "${home}/p/a"
+  manifest << 'EOF'
+* a ~/p/a
+EOF
+
+  run_dotfiles link
+
+  [ "${status}" -eq 1 ] || fail "exit ${status}, want 1"
+  [[ "${output}" == *"outside HOME"* ]] || fail "no outside HOME conflict: ${output}"
+}
+
+# Places the repository inside HOME, as on a real host.
+setup_inside_home() {
+  setup "$@"
+  home="${root}/$1"
+}
+
+test_link_refuses_a_target_under_a_replaced_link() {
+  setup_inside_home "${FUNCNAME[0]}" x pdir/y
+  ln -s "${repository}/pdir" "${home}/p"
+  manifest << 'EOF'
+* x ~/p
+* x ~/p/a
+EOF
+
+  run_dotfiles link
+
+  [ "${status}" -eq 1 ] || fail "exit ${status}, want 1: ${output}"
+  [ ! -e "${repository}/pdir/a" ] || fail "wrote into the repository"
+  expect_link "${home}/p" "${repository}/pdir"
+}
+
+test_link_refuses_a_target_under_a_pruned_link() {
+  setup_inside_home "${FUNCNAME[0]}" pdir/y x
+  mkdir "${home}/p"
+  manifest << 'EOF'
+* pdir ~/p
+EOF
+  run_dotfiles link
+  rm -r "${home}/p"
+  ln -s "${repository}/pdir" "${home}/p"
+  printf '%s\t%s\n' "${home}/p" "${repository}/pdir" > "${home}/.local/state/dotfiles/links"
+  manifest << 'EOF'
+* x ~/p/a
+EOF
+
+  run_dotfiles link
+
+  [ "${status}" -eq 1 ] || fail "exit ${status}, want 1: ${output}"
+  [ ! -e "${repository}/pdir/a" ] || fail "wrote into the repository"
+}
+
+test_link_refuses_a_glob_match_with_a_newline() {
+  setup "${FUNCNAME[0]}" a
+  mkdir -p "${home}/.t3/one" "${home}/.t3/one"$'\n'"junk/rules"
+  manifest << 'EOF'
+* a ~/.t3/*/rules/a
+EOF
+
+  run_dotfiles link
+
+  [ "${status}" -eq 1 ] || fail "exit ${status}, want 1"
+  [ ! -e "${home}/.t3/one/a" ] || fail "linked a split name"
+}
+
+test_link_refuses_the_state_file_as_a_target() {
+  setup "${FUNCNAME[0]}" a
+  mkdir -p "${home}/.local"
+  manifest << 'EOF'
+* a ~/.local/state/dotfiles/links
+EOF
+
+  run_dotfiles link
+
+  [ "${status}" -eq 1 ] || fail "exit ${status}, want 1: ${output}"
+  [ ! -L "${home}/.local/state/dotfiles/links" ] || fail "linked the state file"
+}
+
+test_link_stops_when_the_state_cannot_be_read() {
+  setup "${FUNCNAME[0]}" a
+  manifest << 'EOF'
+* a ~/a
+EOF
+  run_dotfiles link
+  chmod 000 "${home}/.local/state/dotfiles/links"
+  manifest << 'EOF'
+EOF
+
+  run_dotfiles link
+
+  chmod 600 "${home}/.local/state/dotfiles/links"
+  [ "${status}" -eq 1 ] || fail "exit ${status}, want 1"
+  expect_link "${home}/a" "${repository}/a"
+  grep -q "${home}/a" "${home}/.local/state/dotfiles/links" || fail "lost the record"
+}
+
+test_link_refuses_a_checkout_path_with_a_newline() {
+  setup "x"$'\n'"y" a
+  manifest << 'EOF'
+* a ~/a
+EOF
+
+  run_dotfiles link
+
+  [ "${status}" -eq 1 ] || fail "exit ${status}, want 1"
+  [ ! -e "${home}/a" ] || fail "linked a"
+}
+
+test_link_links_a_tracked_link_to_a_folder() {
+  setup "${FUNCNAME[0]}" real/a
+  ln -s real "${repository}/alias"
+  git -C "${repository}" add alias
+  manifest << 'EOF'
+* alias ~/alias
+EOF
+
+  run_dotfiles link
+
+  [ "${status}" -eq 0 ] || fail "exit ${status}: ${output}"
+  expect_link "${home}/alias" "${repository}/alias"
+}
+
+test_link_refuses_a_missing_source_with_a_glob_that_matches_nothing() {
+  setup "${FUNCNAME[0]}"
+  manifest << 'EOF'
+* gone ~/.t3/*/rules/gone
+EOF
+
+  run_dotfiles link
+
+  [ "${status}" -eq 1 ] || fail "exit ${status}, want 1"
+  [[ "${output}" == *"no source"* ]] || fail "no missing source: ${output}"
+}
+
 plan_shipped_manifest() {
   local host="$1"
 
@@ -753,6 +971,30 @@ test_shipped_manifest_links_shredder_once_with_the_renamed_targets() {
   [ ! -e "${home}/.config/zsh/zshrc" ] || fail "linked the undotted zshrc"
   [ ! -e "${home}/.config/cargo" ] || fail "linked cargo under .config"
   [ ! -e "${home}/.gnupg/gpg-agent.conf" ] || fail "linked gpg-agent.conf"
+}
+
+test_shipped_manifest_keeps_the_rcm_links_on_shredder() {
+  local shipped file
+  shipped="$(realpath -- "$(dirname -- "${script}")/..")"
+  shredder_home "${FUNCNAME[0]}"
+
+  while IFS= read -r -d '' file; do
+    case "${file}" in
+      config/* | gnupg/* | local/* | mailcap) ;;
+      *) continue ;;
+    esac
+
+    mkdir -p "$(dirname -- "${home}/.${file}")"
+    ln -s "${shipped}/${file}" "${home}/.${file}"
+  done < <(git -C "${shipped}" ls-files -z)
+
+  plan_shipped_manifest shredder
+
+  local expected
+  expected="$(printf 'link %s\n' "${home}/.config/zsh/.zimrc" "${home}/.config/zsh/.zshenv" \
+    "${home}/.config/zsh/.zshrc" "${home}/dev/cargo/config.toml")"
+  [ "${status}" -eq 0 ] || fail "exit ${status}: ${output}"
+  [ "$(sort <<< "${output}")" = "${expected}" ] || fail "plan changes rcm links: ${output}"
 }
 
 test_shipped_manifest_plans_nothing_on_bullerbyn_before_the_cutover() {
