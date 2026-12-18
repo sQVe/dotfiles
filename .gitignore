@@ -8,3 +8,5 @@ stylua.toml
 .dolt/
 /.beads/dolt-monitor.*
 /.beads/dolt-server.*
+
+node_modules/

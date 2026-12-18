@@ -1,10 +1,56 @@
 sQVe dotfiles
 
+Setup
+=====
+
+Clone the repository at ~/.dotfiles on each host, then link the files that
+links.conf names for that host. The tool needs Node.js 24 or later.
+It links below a top folder in HOME, such as ~/.config, only when that
+folder exists, so create the top folders the host's lines use first. These
+are shredder's.
+
+    sudo pacman -S --needed git nodejs
+    git clone https://github.com/sQVe/dotfiles.git ~/.dotfiles
+    mkdir -p ~/.config ~/.local ~/dev
+    mkdir -m 700 ~/.gnupg
+    ~/.dotfiles/tools/dotfiles/dotfiles.ts link --dry-run
+    ~/.dotfiles/tools/dotfiles/dotfiles.ts link
+
+The tool refuses to replace a real file or a link that points outside the
+repository. It then reports the conflict and changes nothing. Move the file
+aside or delete it, and run it again.
+
+Run dotfiles status to see missing, stale and conflicting links. After
+changing the tool, run pnpm install, pnpm check and pnpm test in
+tools/dotfiles.
+
+Moving from rcm
+===============
+
+Run once on shredder after dotfiles link succeeds. It removes the links
+rcm made that the manifest no longer names, and only those that still
+point at the repository file rcm linked them to. It skips a path reached
+through a linked folder, which may hold a link dotfiles made.
+
+    for old in ~/.config/cargo/config.toml ~/.config/rcrc \
+        ~/.config/zsh/host-zshenv ~/.config/zsh/zimrc \
+        ~/.config/zsh/zshenv ~/.config/zsh/zshrc \
+        ~/.share/nvm/default-packages \
+        ~/.share/gtksourceview-2.0/styles/sqve.xml; do
+        [ -L "$old" ] || continue
+        parent="${old%/*}"
+        [ "$(cd -P -- "$parent" && pwd)" = "$parent" ] || continue
+        case "$old" in
+            "$HOME"/.share/*) source="local/share/${old#"$HOME"/.share/}" ;;
+            *) source="${old#"$HOME"/.}" ;;
+        esac
+        destination="$(readlink -- "$old"; echo .)"
+        [ "${destination%?.}" = "$HOME/.dotfiles/$source" ] && rm -- "$old"
+    done
+    rmdir -p ~/.share/nvm ~/.share/gtksourceview-2.0/styles 2>/dev/null
+
 Agent preferences
 =================
-
-Clone the full repository at ~/.dotfiles on each host. On bullerbyn, use
-git clone https://github.com/sQVe/dotfiles.git ~/.dotfiles and skip rcup.
 
 Leave the installed rules alone while Fyr is in use. At retirement,
 compare the writing, replies and models rules with the shared file and
@@ -27,28 +73,21 @@ Back up rules outside the harness directories. Move aside only verified
 Fyr links and files, including those in T3 profiles. Preserve unrelated
 instructions and migrate any other rules needed before replacing AGENTS.md.
 
-Run once on each host, for existing accounts only. These commands refuse
-to replace files. Keep shredder's work links to the personal targets.
+In links.conf, replace the config/agents/preferences.md line that ends in "-"
+with these lines. Keep shredder's work links to the personal targets. The
+glob line links each T3 profile on bullerbyn once, and skips a profile whose
+rules directory is the shared Gemini one. dotfiles link refuses a line
+whose top folder, such as ~/.codex_work, is missing, so keep only the lines
+for accounts that exist on each host.
 
-    preferences="$HOME/.dotfiles/config/agents/preferences.md"
-    ln -sT "$preferences" ~/.codex/AGENTS.md
-    ln -sT "$preferences" ~/.claude/rules/preferences.md
-    ln -sT "$preferences" ~/.gemini/config/rules/preferences.md
+    *          config/agents/preferences.md  ~/.codex/AGENTS.md
+    *          config/agents/preferences.md  ~/.claude/rules/preferences.md
+    *          config/agents/preferences.md  ~/.gemini/config/rules/preferences.md
+    bullerbyn  config/agents/preferences.md  ~/.codex_work/AGENTS.md
+    bullerbyn  config/agents/preferences.md  ~/.claude_work/rules/preferences.md
+    bullerbyn  config/agents/preferences.md  ~/.t3/userdata/providers/antigravity/*/config/rules/preferences.md
 
-On bullerbyn the work accounts have separate targets. Also run these
-commands in the same shell.
-
-    ln -sT "$preferences" ~/.codex_work/AGENTS.md
-    ln -sT "$preferences" ~/.claude_work/rules/preferences.md
-
-T3 Code shares the Antigravity rules directory on shredder. On bullerbyn,
-link each separate T3 profile in the same shell.
-
-    for rules in "$HOME"/.t3/userdata/providers/antigravity/*/config/rules; do
-        [ -d "$rules" ] || continue
-        [ "$rules" -ef "$HOME/.gemini/config/rules" ] && continue
-        ln -sT "$preferences" "$rules/preferences.md"
-    done
+Commit and push, pull on the other host, and run dotfiles link on each.
 
 Keep the always_on header for Antigravity. Edit the shared file once,
 commit and push it, then run git -C ~/.dotfiles pull --ff-only on the

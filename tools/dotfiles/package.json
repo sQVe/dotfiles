@@ -1,0 +1,17 @@
+{
+  "name": "dotfiles",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "check": "tsc --noEmit && prettier --check '*.ts'",
+    "test": "node --test '*.test.ts'"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "prettier": "3.10.0",
+    "typescript": "7.0.2"
+  }
+}
