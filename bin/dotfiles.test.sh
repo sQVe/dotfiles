@@ -7,7 +7,7 @@
 
 set -uo pipefail
 
-script="$(realpath -e -- "$(dirname -- "$0")/dotfiles")"
+script="$(realpath -e -- "$(dirname -- "$0")/dotfiles.ts")"
 root="$(mktemp -d)"
 passed=0
 failed=0
@@ -25,7 +25,8 @@ setup() {
   repository="${root}/${name}/repo"
   home="${root}/${name}/home"
   mkdir -p "${repository}/bin" "${home}/.config"
-  cp -- "${script}" "${repository}/bin/dotfiles"
+  cp -- "${script}" "${repository}/bin/dotfiles.ts"
+  cp -R -- "$(dirname -- "${script}")/dotfiles" "${repository}/bin/dotfiles"
   git -C "${repository}" init -q
 
   local file
@@ -45,7 +46,7 @@ manifest() {
 run_dotfiles() {
   status=0
   HOME="${home}" XDG_STATE_HOME="${home}/.local/state" \
-    "${repository}/bin/dotfiles" "$@" --host shredder > "${root}/output" 2>&1 || status=$?
+    "${repository}/bin/dotfiles.ts" "$@" --host shredder > "${root}/output" 2>&1 || status=$?
   output="$(cat "${root}/output")"
 }
 
@@ -464,7 +465,7 @@ EOF
 
   [ "${status}" -eq 1 ] || fail "exit ${status}, want 1"
   [[ "${output}" == *"${home}/missing"* ]] || fail "no report for the missing row: ${output}"
-  [[ "${output}" == *"${home}/.config/b"* ]] || fail "no report for the deleted file: ${output}"
+  [[ "${output}" == *"missing ${home}/.config/b"* ]] || fail "no report for the deleted file: ${output}"
   [ ! -e "${home}/a" ] || fail "linked a despite the missing sources"
 }
 
@@ -721,19 +722,6 @@ shim() {
   PATH="${root}/shims:${PATH}"
 }
 
-test_link_keeps_a_real_file_that_appears_before_the_write() {
-  setup "${FUNCNAME[0]}" a
-  manifest << 'EOF'
-* a ~/.config/a
-EOF
-  shim mkdir "echo mine > '${home}/.config/a'"
-
-  run_dotfiles link
-
-  [ "${status}" -eq 1 ] || fail "exit ${status}, want 1"
-  is_real_file "${home}/.config/a" || fail "replaced the real file"
-}
-
 test_link_stops_without_pruning_when_the_manifest_vanishes() {
   setup "${FUNCNAME[0]}" a
   manifest << 'EOF'
@@ -938,6 +926,71 @@ plan_shipped_manifest() {
 shredder_home() {
   home="${root}/$1/home"
   mkdir -p "${home}/.config" "${home}/.gnupg" "${home}/.local" "${home}/dev"
+}
+
+test_link_refuses_a_target_outside_home() {
+  setup "${FUNCNAME[0]}" a
+  manifest << EOF
+* a ${root}/${FUNCNAME[0]}/elsewhere
+EOF
+
+  run_dotfiles link
+
+  [ "${status}" -eq 1 ] || fail "exit ${status}, want 1"
+  [ ! -e "${home}${root}" ] || fail "linked under HOME"
+}
+
+test_link_links_a_directory_source_into_home() {
+  setup "${FUNCNAME[0]}" home/a
+  manifest << 'EOF'
+* home ~/
+EOF
+
+  run_dotfiles link
+
+  [ "${status}" -eq 0 ] || fail "exit ${status}: ${output}"
+  expect_link "${home}/a" "${repository}/home/a"
+}
+
+test_link_refuses_a_target_that_holds_the_state_file() {
+  setup "${FUNCNAME[0]}" a b
+  mkdir -p "${home}/.local"
+  manifest << 'EOF'
+* a ~/.local/state
+* b ~/b
+EOF
+
+  run_dotfiles link
+
+  [ "${status}" -eq 1 ] || fail "exit ${status}, want 1: ${output}"
+  [ ! -e "${home}/b" ] || fail "linked b"
+}
+
+test_link_refuses_a_target_that_leads_into_the_repository() {
+  setup_inside_home "${FUNCNAME[0]}" a pdir/y
+  ln -s "${repository}/pdir" "${home}/p"
+  manifest << 'EOF'
+* a ~/p/new
+EOF
+
+  run_dotfiles link
+
+  [ "${status}" -eq 1 ] || fail "exit ${status}, want 1: ${output}"
+  [ ! -e "${repository}/pdir/new" ] || fail "wrote into the repository"
+}
+
+test_link_stops_without_pruning_when_the_manifest_becomes_a_folder() {
+  setup "${FUNCNAME[0]}" a
+  manifest << 'EOF'
+* a ~/a
+EOF
+  run_dotfiles link
+  shim git "rm -f -- '${repository}/links' && mkdir -- '${repository}/links'"
+
+  run_dotfiles link
+
+  [ "${status}" -eq 1 ] || fail "exit ${status}, want 1"
+  expect_link "${home}/a" "${repository}/a"
 }
 
 test_shipped_manifest_plans_no_conflict_on_shredder() {

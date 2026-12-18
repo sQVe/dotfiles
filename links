@@ -1,5 +1,5 @@
-# Links for bin/dotfiles: <hosts> <source> <target>
-# See bin/dotfiles for the rules.
+# Links for bin/dotfiles.ts: <hosts> <source> <target>
+# See bin/dotfiles.ts for the rules.
 
 shredder  config                        ~/.config
 shredder  gnupg                         ~/.gnupg
