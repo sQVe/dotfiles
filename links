@@ -17,5 +17,6 @@ shredder  config/cargo/config.toml      ~/dev/cargo/config.toml
 # For hosts without the laptop's pam_env.conf.
 *         config/zsh/host-zshenv        -
 
-# scripts/niri/init.sh and scripts/noctalia/keep-creds.sh switch this link.
+# niri/init.sh and noctalia/keep-creds.sh in the sQVe/scripts repository
+# switch this link.
 *         gnupg/gpg-agent.conf          -

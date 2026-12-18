@@ -17,6 +17,22 @@ aside or delete it, and run it again.
 Run dotfiles status to see missing, stale and conflicting links. Run
 bin/dotfiles.test.sh after changing the tool.
 
+Moving from rcm
+===============
+
+Run once on shredder after dotfiles link succeeds. It removes the links
+rcm made that the manifest no longer names, and only those that still
+point into the repository.
+
+    for old in ~/.config/cargo/config.toml ~/.config/rcrc \
+        ~/.config/zsh/host-zshenv ~/.config/zsh/zimrc \
+        ~/.config/zsh/zshenv ~/.config/zsh/zshrc \
+        ~/.share/nvm/default-packages \
+        ~/.share/gtksourceview-2.0/styles/sqve.xml; do
+        [[ "$(readlink -- "$old")" == "$HOME/.dotfiles/"* ]] && rm -- "$old"
+    done
+    find ~/.share -depth -type d -empty -delete
+
 Agent preferences
 =================
 
@@ -44,7 +60,8 @@ instructions and migrate any other rules needed before replacing AGENTS.md.
 In links, replace the config/agents/preferences.md line that ends in "-"
 with these lines. Keep shredder's work links to the personal targets. The
 glob line links each T3 profile on bullerbyn once, and skips a profile whose
-rules directory is the shared Gemini one.
+rules directory is the shared Gemini one. dotfiles link creates any missing
+folder, so keep only the lines for accounts that exist on each host.
 
     *          config/agents/preferences.md  ~/.codex/AGENTS.md
     *          config/agents/preferences.md  ~/.claude/rules/preferences.md
