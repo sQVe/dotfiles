@@ -17,14 +17,14 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# Builds a repository with the given tracked files and an empty HOME.
+# Builds a repository with the given tracked files and a HOME with .config.
 setup() {
   local name="$1"
   shift
 
   repository="${root}/${name}/repo"
   home="${root}/${name}/home"
-  mkdir -p "${repository}/bin" "${home}"
+  mkdir -p "${repository}/bin" "${home}/.config"
   cp -- "${script}" "${repository}/bin/dotfiles"
   git -C "${repository}" init -q
 
@@ -519,6 +519,195 @@ EOF
   [ "${status}" -eq 2 ] || fail "exit ${status}, want 2"
 }
 
+test_link_refuses_a_target_with_a_dot_dot_segment() {
+  setup "${FUNCNAME[0]}" a
+  echo real > "${home}/p"
+  manifest << 'EOF'
+* a ~/dir/../p
+EOF
+
+  run_dotfiles link
+
+  [ "${status}" -eq 1 ] || fail "exit ${status}, want 1"
+  [ "$(cat "${home}/p")" = "real" ] || fail "replaced the real file"
+  [ ! -e "${home}/dir" ] || fail "created dir"
+}
+
+test_link_refuses_an_incomplete_manifest_line_without_pruning() {
+  setup "${FUNCNAME[0]}" a
+  manifest << 'EOF'
+* a ~/a
+EOF
+  run_dotfiles link
+  manifest << 'EOF'
+*
+EOF
+
+  run_dotfiles link
+
+  [ "${status}" -eq 1 ] || fail "exit ${status}, want 1"
+  expect_link "${home}/a" "${repository}/a"
+}
+
+test_link_refuses_a_target_inside_another_target() {
+  setup "${FUNCNAME[0]}" a b
+  manifest << 'EOF'
+* a ~/p/q
+* b ~/p
+EOF
+
+  run_dotfiles link
+
+  [ "${status}" -eq 1 ] || fail "exit ${status}, want 1"
+  [ ! -e "${home}/p" ] || fail "created p"
+}
+
+test_link_reads_glob_characters_in_home_literally() {
+  setup "${FUNCNAME[0]}" a
+  home="${root}/${FUNCNAME[0]}/home[a]"
+  mkdir -p "${home}/x" "${root}/${FUNCNAME[0]}/homea/x"
+  manifest << 'EOF'
+* a ~/*/a
+EOF
+
+  run_dotfiles link
+
+  expect_link "${home}/x/a" "${repository}/a"
+  [ ! -e "${root}/${FUNCNAME[0]}/homea/x/a" ] || fail "linked into a sibling of HOME"
+}
+
+test_link_refuses_a_target_that_leaves_home_through_a_linked_folder() {
+  setup "${FUNCNAME[0]}" a
+  mkdir -p "${root}/${FUNCNAME[0]}/outside"
+  ln -s "${root}/${FUNCNAME[0]}/outside" "${home}/p"
+  manifest << 'EOF'
+* a ~/p/a
+EOF
+
+  run_dotfiles link
+
+  [ "${status}" -eq 1 ] || fail "exit ${status}, want 1"
+  [ ! -e "${root}/${FUNCNAME[0]}/outside/a" ] || fail "linked outside HOME"
+}
+
+test_link_refuses_a_target_under_a_missing_top_folder() {
+  setup "${FUNCNAME[0]}" a
+  manifest << 'EOF'
+* a ~/.codex_work/AGENTS.md
+EOF
+
+  run_dotfiles link
+
+  [ "${status}" -eq 1 ] || fail "exit ${status}, want 1"
+  [ ! -e "${home}/.codex_work" ] || fail "created a folder for an absent account"
+}
+
+test_link_refuses_a_dangling_link_in_the_parent_path() {
+  setup "${FUNCNAME[0]}" a b
+  ln -s "${root}/${FUNCNAME[0]}/absent" "${home}/p"
+  manifest << 'EOF'
+* a ~/a
+* b ~/p/b
+EOF
+
+  run_dotfiles link --dry-run
+
+  [ "${status}" -eq 1 ] || fail "exit ${status}, want 1"
+}
+
+test_link_fails_when_the_state_path_is_a_folder() {
+  setup "${FUNCNAME[0]}" a
+  mkdir -p "${home}/.local/state/dotfiles/links"
+  manifest << 'EOF'
+* a ~/a
+EOF
+
+  run_dotfiles link
+
+  [ "${status}" -ne 0 ] || fail "exit 0 without a state file"
+  [ -z "$(ls -A "${home}/.local/state/dotfiles/links")" ] || fail "wrote into the folder"
+}
+
+test_link_accepts_a_tracked_link_as_a_source() {
+  setup "${FUNCNAME[0]}"
+  mkdir -p "${repository}/config"
+  ln -s /nonexistent/target "${repository}/config/profile"
+  git -C "${repository}" add config/profile
+  manifest << 'EOF'
+* config ~/.config
+EOF
+  mkdir -p "${home}/.config"
+
+  run_dotfiles link
+
+  [ "${status}" -eq 0 ] || fail "exit ${status}: ${output}"
+  expect_link "${home}/.config/profile" "${repository}/config/profile"
+}
+
+test_link_accepts_a_source_spelled_with_dot_slash() {
+  setup "${FUNCNAME[0]}" config/a
+  mkdir -p "${home}/.config"
+  manifest << 'EOF'
+* ./config/ ~/.config
+EOF
+
+  run_dotfiles link
+
+  expect_link "${home}/.config/a" "${repository}/config/a"
+}
+
+test_link_keeps_the_record_of_a_prune_that_failed() {
+  setup "${FUNCNAME[0]}" a b
+  mkdir -p "${home}/locked"
+  manifest << 'EOF'
+* a ~/a
+* b ~/locked/b
+EOF
+  run_dotfiles link
+  chmod 555 "${home}/locked"
+  manifest << 'EOF'
+* a ~/a
+EOF
+  run_dotfiles link
+  chmod 755 "${home}/locked"
+
+  run_dotfiles link
+
+  [ "${status}" -eq 0 ] || fail "exit ${status}: ${output}"
+  [ ! -L "${home}/locked/b" ] || fail "the retry did not prune"
+}
+
+test_link_refuses_a_name_with_a_tab() {
+  setup "${FUNCNAME[0]}"
+  mkdir -p "${repository}/config"
+  echo x > "${repository}/config/a"$'\t'"b"
+  git -C "${repository}" add config
+  mkdir -p "${home}/.config"
+  manifest << 'EOF'
+* config ~/.config
+EOF
+
+  run_dotfiles link
+
+  [ "${status}" -eq 1 ] || fail "exit ${status}, want 1"
+}
+
+test_link_reads_the_full_destination_of_a_link() {
+  setup "${FUNCNAME[0]}" a
+  manifest << 'EOF'
+* a ~/a
+EOF
+  run_dotfiles link
+  touch "${repository}/a"$'\n'
+  ln -sfn "${repository}/a"$'\n' "${home}/a"
+  manifest << 'EOF'
+EOF
+
+  run_dotfiles link
+
+  [ -L "${home}/a" ] || fail "pruned a link that points elsewhere"
+}
+
 plan_shipped_manifest() {
   local host="$1"
 
@@ -528,15 +717,42 @@ plan_shipped_manifest() {
   output="$(cat "${root}/output")"
 }
 
+shredder_home() {
+  home="${root}/$1/home"
+  mkdir -p "${home}/.config" "${home}/.gnupg" "${home}/.local" "${home}/dev"
+}
+
 test_shipped_manifest_plans_no_conflict_on_shredder() {
-  home="${root}/${FUNCNAME[0]}/home"
-  mkdir -p "${home}"
+  shredder_home "${FUNCNAME[0]}"
 
   plan_shipped_manifest shredder
 
   [ "${status}" -eq 0 ] || fail "exit ${status}: ${output}"
   [[ "${output}" == *"link ${home}/.config/zsh/.zshrc"* ]] || fail "no zshrc link planned"
-  [ -z "$(ls -A "${home}")" ] || fail "dry run wrote into HOME"
+  [ -z "$(find "${home}" -mindepth 2)" ] || fail "dry run wrote into HOME"
+}
+
+test_shipped_manifest_links_shredder_once_with_the_renamed_targets() {
+  local shipped
+  shipped="$(realpath -- "$(dirname -- "${script}")/..")"
+  shredder_home "${FUNCNAME[0]}"
+
+  status=0
+  HOME="${home}" XDG_STATE_HOME="${home}/.local/state" \
+    "${script}" link --host shredder > "${root}/output" 2>&1 || status=$?
+  [ "${status}" -eq 0 ] || fail "link exit ${status}: $(tail -3 "${root}/output")"
+  plan_shipped_manifest shredder
+
+  [ "${status}" -eq 0 ] || fail "exit ${status}: ${output}"
+  [ -z "${output}" ] || fail "second plan is not empty: ${output}"
+  expect_link "${home}/.config/zsh/.zshrc" "${shipped}/config/zsh/zshrc"
+  expect_link "${home}/.config/zsh/.zshenv" "${shipped}/config/zsh/zshenv"
+  expect_link "${home}/.config/zsh/.zimrc" "${shipped}/config/zsh/zimrc"
+  expect_link "${home}/dev/cargo/config.toml" "${shipped}/config/cargo/config.toml"
+  expect_link "${home}/.mailcap" "${shipped}/mailcap"
+  [ ! -e "${home}/.config/zsh/zshrc" ] || fail "linked the undotted zshrc"
+  [ ! -e "${home}/.config/cargo" ] || fail "linked cargo under .config"
+  [ ! -e "${home}/.gnupg/gpg-agent.conf" ] || fail "linked gpg-agent.conf"
 }
 
 test_shipped_manifest_plans_nothing_on_bullerbyn_before_the_cutover() {

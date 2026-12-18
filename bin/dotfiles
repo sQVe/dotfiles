@@ -31,6 +31,8 @@ declare -A source_by_key=()
 declare -A recorded_source=()
 declare -A claimed=()
 planned_targets=()
+line_sources=()
+line_targets=()
 tracked_files=()
 problems=()
 actions=()
@@ -92,14 +94,46 @@ host_matches() {
   [[ ",${hosts}," == *",${host},"* ]]
 }
 
-# Reads the manifest lines for this host as "source<TAB>target".
-host_lines() {
-  local hosts source target
+has_dot_segment() {
+  [[ "/$1/" == *"/./"* || "/$1/" == *"/../"* ]]
+}
 
-  while read -r hosts source target || [ -n "${hosts}" ]; do
+has_unsupported_character() {
+  [[ "$1" == *$'\t'* || "$1" == *$'\n'* ]]
+}
+
+normalize_source() {
+  local source="$1"
+
+  while [[ "${source}" == ./* ]]; do
+    source="${source#./}"
+  done
+
+  echo "${source%/}"
+}
+
+# Reads this host's manifest lines into line_sources and line_targets.
+read_manifest() {
+  local hosts source target extra number=0
+
+  while read -r hosts source target extra || [ -n "${hosts}" ]; do
+    number=$((number + 1))
     [[ -z "${hosts}" || "${hosts}" == \#* ]] && continue
+
+    if [ -z "${target}" ] || [ -n "${extra}" ]; then
+      problems+=("manifest line ${number}: want <hosts> <source> <target>")
+      continue
+    fi
+
+    source="$(normalize_source "${source}")"
+    if has_dot_segment "${source}" || has_dot_segment "${target}"; then
+      problems+=("manifest line ${number}: . and .. are not allowed in paths")
+      continue
+    fi
+
     host_matches "${hosts}" || continue
-    printf '%s\t%s\n' "${source}" "${target}"
+    line_sources+=("${source}")
+    line_targets+=("${target}")
   done < "${manifest}"
 }
 
@@ -115,6 +149,11 @@ plan() {
   local key
   key="$(target_key "${target}")"
 
+  if has_unsupported_character "${target}"; then
+    problems+=("conflict ${target}: a tab or newline in a name")
+    return
+  fi
+
   if [ -n "${source_by_key[${key}]+set}" ]; then
     [ "${source_by_key[${key}]}" = "${source}" ] ||
       problems+=("conflict ${target}: two sources, ${source_by_key[${key}]} and ${source}")
@@ -122,7 +161,7 @@ plan() {
   fi
 
   source_by_key["${key}"]="${source}"
-  [ -e "${source}" ] || problems+=("missing ${target}: no source ${source}")
+  [ -e "${source}" ] || [ -L "${source}" ] || problems+=("missing ${target}: no source ${source}")
   planned_source["${target}"]="${source}"
   planned_targets+=("${target}")
 }
@@ -137,10 +176,12 @@ expand_targets() {
     return
   fi
 
-  local directory
+  local pattern directory
+  pattern="$(printf '%q' "${HOME}")${parent#"${HOME}"}"
+
   while IFS= read -r directory; do
     [ -d "${directory}" ] && echo "${directory}/$(basename -- "${target}")"
-  done < <(compgen -G "${parent}")
+  done < <(compgen -G "${pattern}")
 }
 
 plan_directory() {
@@ -176,16 +217,31 @@ plan_line() {
   done < <(expand_targets "${target}")
 }
 
+find_nested_targets() {
+  local key parent
+
+  for key in "${!source_by_key[@]}"; do
+    parent="$(dirname -- "${key}")"
+
+    while [ "${parent}" != "/" ]; do
+      [ -n "${source_by_key[${parent}]+set}" ] && problems+=("conflict ${parent}: another target is inside it")
+      parent="$(dirname -- "${parent}")"
+    done
+  done
+}
+
 build_plan() {
-  local source target
+  local index
 
-  while IFS=$'\t' read -r source target; do
-    [ -d "${repository}/${source}" ] || claimed["${source}"]=1
-  done < <(host_lines)
+  for index in "${!line_sources[@]}"; do
+    [ -d "${repository}/${line_sources[${index}]}" ] || claimed["${line_sources[${index}]}"]=1
+  done
 
-  while IFS=$'\t' read -r source target; do
-    plan_line "${source}" "${target}"
-  done < <(host_lines)
+  for index in "${!line_sources[@]}"; do
+    plan_line "${line_sources[${index}]}" "${line_targets[${index}]}"
+  done
+
+  find_nested_targets
 }
 
 read_state() {
@@ -197,17 +253,38 @@ read_state() {
   done < "${state}"
 }
 
+# Sets the named variable to a link's destination, trailing newlines
+# included, which a plain command substitution would strip.
+read_destination() {
+  local raw
+  raw="$(
+    readlink -- "$1"
+    echo x
+  )"
+
+  printf -v "$2" '%s' "${raw%$'\n'x}"
+}
+
+points_at() {
+  local target="$1" source="$2"
+  local destination
+
+  [ -L "${target}" ] || return 1
+  read_destination "${target}" destination
+  [ "${destination}" = "${source}" ]
+}
+
 points_at_recorded_source() {
   local target="$1"
 
   [ -n "${recorded_source[${target}]+set}" ] || return 1
-  [ "$(readlink -- "${target}")" = "${recorded_source[${target}]}" ]
+  points_at "${target}" "${recorded_source[${target}]}"
 }
 
 points_into_repository() {
   local target="$1"
   local destination
-  destination="$(readlink -- "${target}")"
+  read_destination "${target}" destination
 
   [[ "${destination}" == /* ]] || destination="$(dirname -- "${target}")/${destination}"
   [[ "$(realpath -m -- "${destination}")" == "${repository}/"* ]]
@@ -223,23 +300,40 @@ has_file_in_parent_path() {
   local directory
   directory="$(dirname -- "$1")"
 
-  while [ ! -e "${directory}" ] && [ "${directory}" != "/" ]; do
+  while [ ! -e "${directory}" ] && [ ! -L "${directory}" ] && [ "${directory}" != "/" ]; do
     directory="$(dirname -- "${directory}")"
   done
 
   [ ! -d "${directory}" ]
 }
 
+leaves_home() {
+  [[ "$(target_key "$1")" != "$(realpath -m -- "${HOME}")/"* ]]
+}
+
+# A target two or more levels down needs its top folder in HOME, so a
+# line for an account that is absent on this host creates nothing.
+lacks_top_folder() {
+  local relative="${1#"${HOME}"/}"
+
+  [[ "${relative}" == */* ]] || return 1
+  [ ! -d "${HOME}/${relative%%/*}" ]
+}
+
 # Prints "ok", "link", "replace" or "conflict <reason>".
 classify() {
   local target="$1" source="$2"
 
-  if [ -L "${target}" ] && [ "$(readlink -- "${target}")" = "${source}" ]; then
+  if points_at "${target}" "${source}"; then
     echo ok
   elif [ ! -L "${target}" ] && [ "${target}" -ef "${source}" ]; then
     echo ok
+  elif lacks_top_folder "${target}"; then
+    echo "conflict its top folder is missing"
   elif has_file_in_parent_path "${target}"; then
     echo "conflict a file in its parent path"
+  elif leaves_home "${target}"; then
+    echo "conflict a linked folder leads outside HOME"
   elif [ ! -e "${target}" ] && [ ! -L "${target}" ]; then
     echo link
   elif [ -L "${target}" ] && is_ours "${target}"; then
@@ -304,14 +398,27 @@ apply_actions() {
   [ "${failures}" -eq 0 ]
 }
 
+# Records each link as it now stands, so a failed prune or replace is
+# retried on the next run.
 write_state() {
   local pending="$1" target
 
-  for target in "${planned_targets[@]}"; do
-    [ -L "${target}" ] && printf '%s\t%s\n' "${target}" "${planned_source[${target}]}"
-  done > "${pending}"
+  {
+    for target in "${planned_targets[@]}"; do
+      if points_at "${target}" "${planned_source[${target}]}"; then
+        printf '%s\t%s\n' "${target}" "${planned_source[${target}]}"
+      elif points_at_recorded_source "${target}"; then
+        printf '%s\t%s\n' "${target}" "${recorded_source[${target}]}"
+      fi
+    done
 
-  mv -- "${pending}" "${state}"
+    for target in "${!recorded_source[@]}"; do
+      [ -n "${planned_source[${target}]+set}" ] && continue
+      points_at_recorded_source "${target}" && printf '%s\t%s\n' "${target}" "${recorded_source[${target}]}"
+    done
+  } > "${pending}"
+
+  mv -T -- "${pending}" "${state}"
 }
 
 status_command() {
@@ -330,13 +437,15 @@ link_command() {
 
   local applied=0
   apply_actions || applied=1
-  write_state "${pending}"
+  write_state "${pending}" || die "cannot write the state file ${state}"
   [ "${applied}" -eq 0 ] || die "some links failed; run dotfiles status"
 }
 
 parse_arguments "$@"
 [ -f "${manifest}" ] || die "missing manifest: ${manifest}"
+[ -r "${manifest}" ] || die "cannot read the manifest: ${manifest}"
 load_tracked_files
+read_manifest
 build_plan
 read_state
 plan_actions
