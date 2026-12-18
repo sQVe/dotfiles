@@ -29,9 +29,10 @@ point into the repository.
         ~/.config/zsh/zshenv ~/.config/zsh/zshrc \
         ~/.share/nvm/default-packages \
         ~/.share/gtksourceview-2.0/styles/sqve.xml; do
-        [[ "$(readlink -- "$old")" == "$HOME/.dotfiles/"* ]] && rm -- "$old"
+        [ -L "$old" ] || continue
+        [[ "$(realpath -m -- "$old")" == "$HOME/.dotfiles/"* ]] && rm -- "$old"
     done
-    find ~/.share -depth -type d -empty -delete
+    rmdir -p ~/.share/nvm ~/.share/gtksourceview-2.0/styles 2>/dev/null
 
 Agent preferences
 =================
