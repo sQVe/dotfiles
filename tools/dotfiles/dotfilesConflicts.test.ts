@@ -28,7 +28,7 @@ import {
 test('link refuses a real file and changes nothing', (context) => {
   const fixture = setup(context, ['a', 'b'])
   writeFileSync(join(fixture.home, 'b'), 'local edit\n')
-  writeManifest(fixture, '* a ~/a\n* b ~/b\n')
+  writeManifest(fixture, 'shredder a ~/a\nshredder b ~/b\n')
 
   const run = runDotfiles(fixture, ['link'])
 
@@ -43,7 +43,7 @@ test('link refuses a link that points outside the repository', (context) => {
   const foreign = join(fixture.root, 'foreign')
   writeFileSync(foreign, 'foreign\n')
   symlinkSync(foreign, join(fixture.home, 'a'))
-  writeManifest(fixture, '* a ~/a\n')
+  writeManifest(fixture, 'shredder a ~/a\n')
 
   const run = runDotfiles(fixture, ['link'])
 
@@ -55,7 +55,7 @@ test('link refuses a recorded link that now points outside the repository', (con
   const fixture = setup(context, ['a'])
   const foreign = join(fixture.root, 'foreign')
   writeFileSync(foreign, 'foreign\n')
-  writeManifest(fixture, '* a ~/a\n')
+  writeManifest(fixture, 'shredder a ~/a\n')
   runDotfiles(fixture, ['link'])
   rmSync(join(fixture.home, 'a'))
   symlinkSync(foreign, join(fixture.home, 'a'))
@@ -71,7 +71,7 @@ test('link refuses a link that leaves the repository through dot dot', (context)
   const destination = `${fixture.repository}/../foreign`
   writeFileSync(join(fixture.root, 'foreign'), 'foreign\n')
   symlinkSync(destination, join(fixture.home, 'a'))
-  writeManifest(fixture, '* a ~/a\n')
+  writeManifest(fixture, 'shredder a ~/a\n')
 
   const run = runDotfiles(fixture, ['link'])
 
@@ -82,7 +82,7 @@ test('link refuses a link that leaves the repository through dot dot', (context)
 test('link refuses a glob target for a directory source', (context) => {
   const fixture = setup(context, ['config/a'])
   mkdirSync(join(fixture.home, 'one'))
-  writeManifest(fixture, '* config ~/*/config\n')
+  writeManifest(fixture, 'shredder config ~/*/config\n')
 
   const run = runDotfiles(fixture, ['link'])
 
@@ -93,7 +93,7 @@ test('link refuses a glob target for a directory source', (context) => {
 
 test('link refuses two sources for one target', (context) => {
   const fixture = setup(context, ['a', 'b'])
-  writeManifest(fixture, '* a ~/x\n* b ~/x\n')
+  writeManifest(fixture, 'shredder a ~/x\nshredder b ~/x\n')
 
   const run = runDotfiles(fixture, ['link'])
 
@@ -104,7 +104,7 @@ test('link refuses two sources for one target', (context) => {
 test('link refuses a target whose parent is a file', (context) => {
   const fixture = setup(context, ['a', 'b'])
   writeFileSync(join(fixture.home, 'dir'), 'mine\n')
-  writeManifest(fixture, '* a ~/a\n* b ~/dir/b\n')
+  writeManifest(fixture, 'shredder a ~/a\nshredder b ~/dir/b\n')
 
   const run = runDotfiles(fixture, ['link'])
 
@@ -116,7 +116,10 @@ test('link refuses a target whose parent is a file', (context) => {
 test('link refuses a missing source', (context) => {
   const fixture = setup(context, ['a', 'config/b'])
   rmSync(join(fixture.repository, 'config/b'))
-  writeManifest(fixture, '* a ~/a\n* missing ~/missing\n* config ~/.config\n')
+  writeManifest(
+    fixture,
+    'shredder a ~/a\nshredder missing ~/missing\nshredder config ~/.config\n'
+  )
 
   const run = runDotfiles(fixture, ['link'])
 
@@ -128,7 +131,7 @@ test('link refuses a missing source', (context) => {
 
 test('link refuses a missing source with a glob that matches nothing', (context) => {
   const fixture = setup(context)
-  writeManifest(fixture, '* gone ~/.t3/*/rules/gone\n')
+  writeManifest(fixture, 'shredder gone ~/.t3/*/rules/gone\n')
 
   const run = runDotfiles(fixture, ['link'])
 
@@ -139,7 +142,7 @@ test('link refuses a missing source with a glob that matches nothing', (context)
 test('link refuses a target with a dot dot segment', (context) => {
   const fixture = setup(context, ['a'])
   writeFileSync(join(fixture.home, 'p'), 'real\n')
-  writeManifest(fixture, '* a ~/dir/../p\n')
+  writeManifest(fixture, 'shredder a ~/dir/../p\n')
 
   const run = runDotfiles(fixture, ['link'])
 
@@ -150,7 +153,7 @@ test('link refuses a target with a dot dot segment', (context) => {
 
 test('link refuses an incomplete manifest line without pruning', (context) => {
   const fixture = setup(context, ['a'])
-  writeManifest(fixture, '* a ~/a\n')
+  writeManifest(fixture, 'shredder a ~/a\n')
   runDotfiles(fixture, ['link'])
   writeManifest(fixture, '*\n')
 
@@ -162,7 +165,7 @@ test('link refuses an incomplete manifest line without pruning', (context) => {
 
 test('link refuses a target inside another target', (context) => {
   const fixture = setup(context, ['a', 'b'])
-  writeManifest(fixture, '* a ~/p/q\n* b ~/p\n')
+  writeManifest(fixture, 'shredder a ~/p/q\nshredder b ~/p\n')
 
   const run = runDotfiles(fixture, ['link'])
 
@@ -172,7 +175,7 @@ test('link refuses a target inside another target', (context) => {
 
 test('link refuses a target outside HOME', (context) => {
   const fixture = setup(context, ['a'])
-  writeManifest(fixture, `* a ${join(fixture.root, 'elsewhere')}\n`)
+  writeManifest(fixture, `shredder a ${join(fixture.root, 'elsewhere')}\n`)
 
   const run = runDotfiles(fixture, ['link'])
 
@@ -185,7 +188,7 @@ test('link refuses a target that leaves HOME through a linked folder', (context)
   const outside = join(fixture.root, 'outside')
   mkdirSync(outside)
   symlinkSync(outside, join(fixture.home, 'p'))
-  writeManifest(fixture, '* a ~/p/a\n')
+  writeManifest(fixture, 'shredder a ~/p/a\n')
 
   const run = runDotfiles(fixture, ['link'])
 
@@ -199,7 +202,7 @@ test('link refuses a matching link outside HOME', (context) => {
   mkdirSync(outside)
   symlinkSync(outside, join(fixture.home, 'p'))
   symlinkSync(join(fixture.repository, 'a'), join(outside, 'a'))
-  writeManifest(fixture, '* a ~/p/a\n')
+  writeManifest(fixture, 'shredder a ~/p/a\n')
 
   const run = runDotfiles(fixture, ['link'])
 
@@ -210,7 +213,7 @@ test('link refuses a matching link outside HOME', (context) => {
 test('link refuses a target that leads into the repository', (context) => {
   const fixture = setupInsideHome(context, ['a', 'pdir/y'])
   symlinkSync(join(fixture.repository, 'pdir'), join(fixture.home, 'p'))
-  writeManifest(fixture, '* a ~/p/new\n')
+  writeManifest(fixture, 'shredder a ~/p/new\n')
 
   const run = runDotfiles(fixture, ['link'])
 
@@ -220,7 +223,7 @@ test('link refuses a target that leads into the repository', (context) => {
 
 test('link refuses a target under a missing top folder', (context) => {
   const fixture = setup(context, ['a'])
-  writeManifest(fixture, '* a ~/.codex_work/AGENTS.md\n')
+  writeManifest(fixture, 'shredder a ~/.codex_work/AGENTS.md\n')
 
   const run = runDotfiles(fixture, ['link'])
 
@@ -230,7 +233,7 @@ test('link refuses a target under a missing top folder', (context) => {
 
 test('link refuses a double slash target under a missing top folder', (context) => {
   const fixture = setup(context, ['a'])
-  writeManifest(fixture, '* a ~//.absent/a\n')
+  writeManifest(fixture, 'shredder a ~//.absent/a\n')
 
   const run = runDotfiles(fixture, ['link'])
 
@@ -241,7 +244,7 @@ test('link refuses a double slash target under a missing top folder', (context) 
 test('link refuses a dangling link in the parent path', (context) => {
   const fixture = setup(context, ['a', 'b'])
   symlinkSync(join(fixture.root, 'absent'), join(fixture.home, 'p'))
-  writeManifest(fixture, '* a ~/a\n* b ~/p/b\n')
+  writeManifest(fixture, 'shredder a ~/a\nshredder b ~/p/b\n')
 
   expectStatus(runDotfiles(fixture, ['link', '--dry-run']), 1)
 })
@@ -249,7 +252,7 @@ test('link refuses a dangling link in the parent path', (context) => {
 test('link refuses a target under a replaced link', (context) => {
   const fixture = setupInsideHome(context, ['x', 'pdir/y'])
   symlinkSync(join(fixture.repository, 'pdir'), join(fixture.home, 'p'))
-  writeManifest(fixture, '* x ~/p\n* x ~/p/a\n')
+  writeManifest(fixture, 'shredder x ~/p\nshredder x ~/p/a\n')
 
   const run = runDotfiles(fixture, ['link'])
 
@@ -262,7 +265,7 @@ test('link refuses a target under a pruned link', (context) => {
   const fixture = setupInsideHome(context, ['pdir/y', 'x'])
   const state = join(fixture.home, '.local/state/dotfiles/links')
   mkdirSync(join(fixture.home, 'p'))
-  writeManifest(fixture, '* pdir ~/p\n')
+  writeManifest(fixture, 'shredder pdir ~/p\n')
   runDotfiles(fixture, ['link'])
   rmSync(join(fixture.home, 'p'), { recursive: true })
   symlinkSync(join(fixture.repository, 'pdir'), join(fixture.home, 'p'))
@@ -270,7 +273,7 @@ test('link refuses a target under a pruned link', (context) => {
     state,
     `${fixture.home}/p\t${join(fixture.repository, 'pdir')}\n`
   )
-  writeManifest(fixture, '* x ~/p/a\n')
+  writeManifest(fixture, 'shredder x ~/p/a\n')
 
   const run = runDotfiles(fixture, ['link'])
 
@@ -284,10 +287,10 @@ test('link refuses a target through an alias of a pruned link', (context) => {
   mkdirSync(real)
   symlinkSync(real, join(fixture.repository, 'pl'))
   git(fixture, 'add', 'pl')
-  writeManifest(fixture, '* pl ~/p\n')
+  writeManifest(fixture, 'shredder pl ~/p\n')
   runDotfiles(fixture, ['link'])
   symlinkSync('p', join(fixture.home, 'q'))
-  writeManifest(fixture, '* x ~/q/a\n')
+  writeManifest(fixture, 'shredder x ~/q/a\n')
 
   const run = runDotfiles(fixture, ['link'])
 
@@ -298,7 +301,7 @@ test('link refuses a target through an alias of a pruned link', (context) => {
 
 test('link refuses a name with a tab', (context) => {
   const fixture = setup(context, ['config/a\tb'])
-  writeManifest(fixture, '* config ~/.config\n')
+  writeManifest(fixture, 'shredder config ~/.config\n')
 
   expectStatus(runDotfiles(fixture, ['link']), 1)
 })
@@ -307,7 +310,7 @@ test('link refuses a glob match with a newline', (context) => {
   const fixture = setup(context, ['a'])
   mkdirSync(join(fixture.home, '.t3/one'), { recursive: true })
   mkdirSync(join(fixture.home, '.t3/one\njunk/rules'), { recursive: true })
-  writeManifest(fixture, '* a ~/.t3/*/rules/a\n')
+  writeManifest(fixture, 'shredder a ~/.t3/*/rules/a\n')
 
   const run = runDotfiles(fixture, ['link'])
 
@@ -320,7 +323,7 @@ test('link refuses a checkout path with a newline', (context) => {
   const repository = join(fixture.root, 'x\ny')
   renameSync(fixture.repository, repository)
   fixture.repository = repository
-  writeManifest(fixture, '* a ~/a\n')
+  writeManifest(fixture, 'shredder a ~/a\n')
 
   const run = runDotfiles(fixture, ['link'])
 
@@ -331,7 +334,7 @@ test('link refuses a checkout path with a newline', (context) => {
 test('link refuses a bracket in a target', (context) => {
   const fixture = setup(context, ['a'])
   mkdirSync(join(fixture.home, '.t3/a/rules'), { recursive: true })
-  writeManifest(fixture, '* a ~/.t3/[ab]/rules/a\n')
+  writeManifest(fixture, 'shredder a ~/.t3/[ab]/rules/a\n')
 
   const run = runDotfiles(fixture, ['link'])
 
@@ -342,7 +345,7 @@ test('link refuses a bracket in a target', (context) => {
 
 test('link refuses a NUL in a target', (context) => {
   const fixture = setup(context, ['a'])
-  writeManifest(fixture, '* a ~/a\0b\n')
+  writeManifest(fixture, 'shredder a ~/a\0b\n')
 
   const run = runDotfiles(fixture, ['link', '--dry-run'])
 
@@ -358,7 +361,7 @@ test('link refuses a tracked name that is not UTF-8', (context) => {
   ])
   writeFileSync(name, 'x\n')
   git(fixture, 'add', '-A')
-  writeManifest(fixture, '* config ~/.config\n')
+  writeManifest(fixture, 'shredder config ~/.config\n')
 
   const run = runDotfiles(fixture, ['link'])
 
@@ -369,7 +372,7 @@ test('link refuses a tracked name that is not UTF-8', (context) => {
 
 test('link refuses a file line that targets HOME', (context) => {
   const fixture = setup(context, ['a'])
-  writeManifest(fixture, '* a ~/\n')
+  writeManifest(fixture, 'shredder a ~/\n')
 
   const run = runDotfiles(fixture, ['link'])
 
@@ -381,7 +384,7 @@ test('link stops when a glob folder cannot be read', (context) => {
   const fixture = setup(context, ['a'])
   const t3 = join(fixture.home, '.t3')
   mkdirSync(join(t3, 'one/rules'), { recursive: true })
-  writeManifest(fixture, '* a ~/.t3/*/rules/a\n')
+  writeManifest(fixture, 'shredder a ~/.t3/*/rules/a\n')
   runDotfiles(fixture, ['link'])
   chmodSync(t3, 0o111)
 

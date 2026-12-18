@@ -157,14 +157,14 @@ test('the shipped manifest keeps the rcm links on shredder', (context) => {
   )
 })
 
-test('the shipped manifest plans nothing on bullerbyn before the cutover', (context) => {
+test('the shipped manifest refuses bullerbyn before the cutover', (context) => {
   const home = createHome(context)
   mkdirSync(home)
 
   const run = planShippedManifest(home, 'bullerbyn')
 
-  expectStatus(run, 0)
-  assert.equal(run.output, '')
+  expectStatus(run, 1)
+  expectOutput(run, 'no line in links.conf names the host bullerbyn')
 })
 
 function readmeCleanup() {

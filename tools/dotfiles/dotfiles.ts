@@ -92,7 +92,20 @@ function prepare(host: string) {
   }
 
   const trackedFiles = listTrackedFiles(context.repository)
-  const { lines, problems: manifestProblems } = readManifest(manifest, host)
+  const {
+    lines,
+    problems: manifestProblems,
+    hostNamed,
+  } = readManifest(manifest, host)
+
+  // A host that no line names would only see the * lines, and prune
+  // every link it recorded from its own lines.
+  if (!hostNamed) {
+    throw new DotfilesError(
+      `no line in links.conf names the host ${host}; pass --host <name>`
+    )
+  }
+
   const plan = buildPlan(context, trackedFiles, lines)
   const situation: Situation = {
     context,
@@ -177,6 +190,10 @@ function parseArguments(values: string[]) {
 
     if (value === '--host') {
       options.host = pending.shift() ?? ''
+
+      if (options.host.startsWith('-')) {
+        throw new UsageError()
+      }
     } else if (value === '--dry-run') {
       options.dryRun = true
     } else if (name === undefined && isCommandName(value)) {

@@ -32,8 +32,8 @@ function hasOtherGlobCharacter(target: string) {
   return /[?[\]]/.test(target)
 }
 
-function matchesHost(hosts: string, host: string) {
-  return hosts === '*' || hosts.split(',').includes(host)
+function namesHost(hosts: string, host: string) {
+  return hosts.split(',').includes(host)
 }
 
 function readText(path: string) {
@@ -49,6 +49,7 @@ function readText(path: string) {
 export function readManifest(path: string, host: string) {
   const lines: ManifestLine[] = []
   const problems: string[] = []
+  let hostNamed = false
   const rows = readText(path).split('\n')
 
   for (const [index, row] of rows.entries()) {
@@ -58,6 +59,10 @@ export function readManifest(path: string, host: string) {
 
     if (hosts === '' || hosts.startsWith('#')) {
       continue
+    }
+
+    if (namesHost(hosts, host)) {
+      hostNamed = true
     }
 
     if (row.includes('\0')) {
@@ -99,10 +104,10 @@ export function readManifest(path: string, host: string) {
       continue
     }
 
-    if (matchesHost(hosts, host)) {
+    if (hosts === '*' || namesHost(hosts, host)) {
       lines.push({ source, target })
     }
   }
 
-  return { lines, problems }
+  return { lines, problems, hostNamed }
 }

@@ -32,7 +32,7 @@ test('link changes nothing when the state cannot be written', (context) => {
   const fixture = setup(context, ['a'])
   mkdirSync(join(fixture.home, '.local'))
   writeFileSync(join(fixture.home, '.local/state'), 'blocker\n')
-  writeManifest(fixture, '* a ~/a\n')
+  writeManifest(fixture, 'shredder a ~/a\n')
 
   const run = runDotfiles(fixture, ['link'])
 
@@ -44,7 +44,7 @@ test('link fails when the state path is a folder', (context) => {
   const fixture = setup(context, ['a'])
   const state = statePath(fixture.home)
   mkdirSync(state, { recursive: true })
-  writeManifest(fixture, '* a ~/a\n')
+  writeManifest(fixture, 'shredder a ~/a\n')
 
   const run = runDotfiles(fixture, ['link'])
 
@@ -57,22 +57,23 @@ test('link fails when the state path is a folder', (context) => {
 test('link stops when the state cannot be read', (context) => {
   const fixture = setup(context, ['a'])
   const state = statePath(fixture.home)
-  writeManifest(fixture, '* a ~/a\n')
+  writeManifest(fixture, 'shredder a ~/a\n')
   runDotfiles(fixture, ['link'])
   chmodSync(state, 0o000)
-  writeManifest(fixture, '')
+  writeManifest(fixture, 'shredder a -\n')
 
   const run = runDotfiles(fixture, ['link'])
 
   chmodSync(state, 0o600)
   expectStatus(run, 1)
+  expectOutput(run, 'cannot read the state file')
   expectLink(join(fixture.home, 'a'), join(fixture.repository, 'a'))
   assert.ok(readFileSync(state, 'utf8').includes(`${fixture.home}/a`))
 })
 
 test('link writes the state file for the owner only', (context) => {
   const fixture = setup(context, ['a'])
-  writeManifest(fixture, '* a ~/a\n')
+  writeManifest(fixture, 'shredder a ~/a\n')
 
   const run = runDotfiles(fixture, ['link'])
 
@@ -82,7 +83,7 @@ test('link writes the state file for the owner only', (context) => {
 
 test('link ignores a relative state home', (context) => {
   const fixture = setup(context, ['a'])
-  writeManifest(fixture, '* a ~/a\n')
+  writeManifest(fixture, 'shredder a ~/a\n')
 
   const run = runDotfiles(fixture, ['link'], {
     environment: { XDG_STATE_HOME: 'relative' },
@@ -97,7 +98,7 @@ test('link ignores a relative state home', (context) => {
 test('link refuses the state file as a target', (context) => {
   const fixture = setup(context, ['a'])
   mkdirSync(join(fixture.home, '.local'))
-  writeManifest(fixture, '* a ~/.local/state/dotfiles/links\n')
+  writeManifest(fixture, 'shredder a ~/.local/state/dotfiles/links\n')
 
   const run = runDotfiles(fixture, ['link'])
 
@@ -108,7 +109,7 @@ test('link refuses the state file as a target', (context) => {
 test('link refuses a target that holds the state file', (context) => {
   const fixture = setup(context, ['a', 'b'])
   mkdirSync(join(fixture.home, '.local'))
-  writeManifest(fixture, '* a ~/.local/state\n* b ~/b\n')
+  writeManifest(fixture, 'shredder a ~/.local/state\nshredder b ~/b\n')
 
   const run = runDotfiles(fixture, ['link'])
 
@@ -120,7 +121,7 @@ test('link refuses a target below an absent state file', (context) => {
   const fixture = setup(context, ['a'])
   const target = join(statePath(fixture.home), 'a')
   mkdirSync(join(fixture.home, '.local'))
-  writeManifest(fixture, '* a ~/.local/state/dotfiles/links/a\n')
+  writeManifest(fixture, 'shredder a ~/.local/state/dotfiles/links/a\n')
 
   const run = runDotfiles(fixture, ['link'])
 
@@ -141,11 +142,12 @@ test('link refuses a state path through a pruned link', (context) => {
     statePath(fixture.home),
     `${local}\t${join(fixture.repository, 'sl')}\n`
   )
-  writeManifest(fixture, '')
+  writeManifest(fixture, 'shredder a -\n')
 
   const run = runDotfiles(fixture, ['link'])
 
   expectStatus(run, 1)
+  expectOutput(run, 'goes through it')
   expectLink(local, join(fixture.repository, 'sl'))
 })
 
@@ -153,10 +155,10 @@ test('link keeps the record of a prune that failed', (context) => {
   const fixture = setup(context, ['a', 'b'])
   const locked = join(fixture.home, 'locked')
   mkdirSync(locked)
-  writeManifest(fixture, '* a ~/a\n* b ~/locked/b\n')
+  writeManifest(fixture, 'shredder a ~/a\nshredder b ~/locked/b\n')
   runDotfiles(fixture, ['link'])
   chmodSync(locked, 0o555)
-  writeManifest(fixture, '* a ~/a\n')
+  writeManifest(fixture, 'shredder a ~/a\n')
   runDotfiles(fixture, ['link'])
   chmodSync(locked, 0o755)
 
@@ -170,11 +172,11 @@ test('link prunes a link recorded under two spellings', (context) => {
   const fixture = setup(context, ['a'])
   mkdirSync(join(fixture.home, 'real'))
   symlinkSync('real', join(fixture.home, 'alias'))
-  writeManifest(fixture, '* a ~/alias/a\n')
+  writeManifest(fixture, 'shredder a ~/alias/a\n')
   runDotfiles(fixture, ['link'])
-  writeManifest(fixture, '* a ~/real/a\n')
+  writeManifest(fixture, 'shredder a ~/real/a\n')
   runDotfiles(fixture, ['link'])
-  writeManifest(fixture, '')
+  writeManifest(fixture, 'shredder a -\n')
 
   const run = runDotfiles(fixture, ['link'])
 
@@ -186,9 +188,9 @@ test('link keeps a target whose path moved from a linked parent', (context) => {
   const fixture = setup(context, ['a'])
   mkdirSync(join(fixture.home, 'real'))
   symlinkSync(join(fixture.home, 'real'), join(fixture.home, 'alias'))
-  writeManifest(fixture, '* a ~/alias/a\n')
+  writeManifest(fixture, 'shredder a ~/alias/a\n')
   runDotfiles(fixture, ['link'])
-  writeManifest(fixture, '* a ~/real/a\n')
+  writeManifest(fixture, 'shredder a ~/real/a\n')
 
   const run = runDotfiles(fixture, ['link'])
 
@@ -198,7 +200,7 @@ test('link keeps a target whose path moved from a linked parent', (context) => {
 
 test('link keeps two targets of one source across runs', (context) => {
   const fixture = setup(context, ['a'])
-  writeManifest(fixture, '* a ~/x\n* a ~/y\n')
+  writeManifest(fixture, 'shredder a ~/x\nshredder a ~/y\n')
   runDotfiles(fixture, ['link'])
 
   const run = runDotfiles(fixture, ['link'])

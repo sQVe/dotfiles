@@ -51,13 +51,33 @@ test('link skips lines for other hosts', (context) => {
   expectLink(join(fixture.home, 'b'), join(fixture.repository, 'b'))
 })
 
+test('link refuses a host that no manifest line names', (context) => {
+  const fixture = setup(context, ['a'])
+  writeManifest(fixture, '* a ~/a\nbullerbyn a ~/b\n')
+
+  const run = runDotfiles(fixture, ['link'])
+
+  expectStatus(run, 1)
+  expectOutput(run, 'no line in links.conf names the host shredder')
+  assert.ok(!existsOrIsLink(join(fixture.home, 'a')))
+})
+
+test('link applies a line for every host on a named host', (context) => {
+  const fixture = setup(context, ['a', 'b'])
+  writeManifest(fixture, '* a ~/a\nshredder b ~/b\n')
+
+  expectStatus(runDotfiles(fixture, ['link']), 0)
+
+  expectLink(join(fixture.home, 'a'), join(fixture.repository, 'a'))
+})
+
 test('link links each tracked file of a directory', (context) => {
   const fixture = setup(context, [
     'config/kitty/kitty.conf',
     'config/kitty/themes/latte.conf',
   ])
   writeFile(join(fixture.repository, 'config/kitty/cache'), 'untracked\n')
-  writeManifest(fixture, '* config ~/.config\n')
+  writeManifest(fixture, 'shredder config ~/.config\n')
 
   runDotfiles(fixture, ['link'])
 
@@ -84,7 +104,7 @@ test('link gives a file line precedence over its directory line', (context) => {
   ])
   writeManifest(
     fixture,
-    `* config ~/.config
+    `shredder config ~/.config
 * config/zsh/zshrc ~/.config/zsh/.zshrc
 * config/agents/preferences.md -
 `
@@ -113,7 +133,7 @@ test('link expands a glob over existing directories once each', (context) => {
   symlinkSync(join(fixture.home, '.gemini'), join(fixture.home, '.t3/shared'))
   writeManifest(
     fixture,
-    `* agents/preferences.md ~/.gemini/rules/preferences.md
+    `shredder agents/preferences.md ~/.gemini/rules/preferences.md
 * agents/preferences.md ~/.t3/*/rules/preferences.md
 * agents/preferences.md ~/.t3/*/missing/preferences.md
 `
@@ -136,7 +156,7 @@ test('link leaves a target reached through a linked directory', (context) => {
     join(fixture.repository, 'config/hex'),
     join(fixture.home, '.config/hex')
   )
-  writeManifest(fixture, '* config ~/.config\n')
+  writeManifest(fixture, 'shredder config ~/.config\n')
 
   const run = runDotfiles(fixture, ['link'])
 
@@ -150,7 +170,7 @@ test('link replaces a link into the repository', (context) => {
   const target = join(fixture.home, '.config/zsh/.zshrc')
   mkdirSync(join(fixture.home, '.config/zsh'))
   symlinkSync(join(fixture.repository, 'config/zsh/old'), target)
-  writeManifest(fixture, '* config/zsh/zshrc ~/.config/zsh/.zshrc\n')
+  writeManifest(fixture, 'shredder config/zsh/zshrc ~/.config/zsh/.zshrc\n')
 
   const run = runDotfiles(fixture, ['link'])
 
@@ -161,7 +181,7 @@ test('link replaces a link into the repository', (context) => {
 test('link replaces a relative link into the repository', (context) => {
   const fixture = setup(context, ['a', 'old'])
   symlinkSync('../repo/old', join(fixture.home, 'a'))
-  writeManifest(fixture, '* a ~/a\n')
+  writeManifest(fixture, 'shredder a ~/a\n')
 
   const run = runDotfiles(fixture, ['link'])
 
@@ -171,10 +191,10 @@ test('link replaces a relative link into the repository', (context) => {
 
 test('link prunes a recorded link that left the manifest', (context) => {
   const fixture = setup(context, ['a', 'b'])
-  writeManifest(fixture, '* a ~/a\n* b ~/b\n')
+  writeManifest(fixture, 'shredder a ~/a\nshredder b ~/b\n')
   runDotfiles(fixture, ['link'])
   git(fixture, 'rm', '-qf', 'b')
-  writeManifest(fixture, '* a ~/a\n')
+  writeManifest(fixture, 'shredder a ~/a\n')
 
   const run = runDotfiles(fixture, ['link'])
 
@@ -186,7 +206,7 @@ test('link prunes a recorded link that left the manifest', (context) => {
 test('link keeps links it did not record', (context) => {
   const fixture = setup(context, ['a', 'b'])
   symlinkSync(join(fixture.repository, 'b'), join(fixture.home, 'archived'))
-  writeManifest(fixture, '* a ~/a\n')
+  writeManifest(fixture, 'shredder a ~/a\n')
 
   runDotfiles(fixture, ['link'])
 
@@ -196,11 +216,11 @@ test('link keeps links it did not record', (context) => {
 test('link keeps a recorded target that became a real file', (context) => {
   const fixture = setup(context, ['a', 'b'])
   const target = join(fixture.home, 'b')
-  writeManifest(fixture, '* a ~/a\n* b ~/b\n')
+  writeManifest(fixture, 'shredder a ~/a\nshredder b ~/b\n')
   runDotfiles(fixture, ['link'])
   rmSync(target)
   writeFileSync(target, 'now mine\n')
-  writeManifest(fixture, '* a ~/a\n')
+  writeManifest(fixture, 'shredder a ~/a\n')
 
   runDotfiles(fixture, ['link'])
 
@@ -209,7 +229,7 @@ test('link keeps a recorded target that became a real file', (context) => {
 
 test('link is quiet when nothing changes', (context) => {
   const fixture = setup(context, ['a'])
-  writeManifest(fixture, '* a ~/a\n')
+  writeManifest(fixture, 'shredder a ~/a\n')
   runDotfiles(fixture, ['link'])
 
   const run = runDotfiles(fixture, ['link'])
@@ -220,7 +240,7 @@ test('link is quiet when nothing changes', (context) => {
 
 test('a dry run reports the plan and changes nothing', (context) => {
   const fixture = setup(context, ['a'])
-  writeManifest(fixture, '* a ~/a\n')
+  writeManifest(fixture, 'shredder a ~/a\n')
 
   const run = runDotfiles(fixture, ['link', '--dry-run'])
 
@@ -232,7 +252,7 @@ test('a dry run reports the plan and changes nothing', (context) => {
 
 test('status fails when links are missing and passes when done', (context) => {
   const fixture = setup(context, ['a'])
-  writeManifest(fixture, '* a ~/a\n')
+  writeManifest(fixture, 'shredder a ~/a\n')
 
   const missing = runDotfiles(fixture, ['status'])
   runDotfiles(fixture, ['link'])
@@ -244,7 +264,7 @@ test('status fails when links are missing and passes when done', (context) => {
 
 test('status creates no link', (context) => {
   const fixture = setup(context, ['a'])
-  writeManifest(fixture, '* a ~/a\n')
+  writeManifest(fixture, 'shredder a ~/a\n')
 
   runDotfiles(fixture, ['status'])
 
@@ -253,14 +273,24 @@ test('status creates no link', (context) => {
 
 test('status rejects a dry run', (context) => {
   const fixture = setup(context, ['a'])
-  writeManifest(fixture, '* a ~/a\n')
+  writeManifest(fixture, 'shredder a ~/a\n')
 
   expectStatus(runDotfiles(fixture, ['status', '--dry-run']), 2)
 })
 
+test('link refuses an option as the host name', (context) => {
+  const fixture = setup(context, ['a'])
+  writeManifest(fixture, 'shredder a ~/a\n')
+
+  const run = runDotfiles(fixture, ['link', '--host', '--dry-run'])
+
+  expectStatus(run, 2)
+  assert.ok(!existsOrIsLink(join(fixture.home, 'a')))
+})
+
 test('link refuses two commands', (context) => {
   const fixture = setup(context, ['a'])
-  writeManifest(fixture, '* a ~/a\n')
+  writeManifest(fixture, 'shredder a ~/a\n')
 
   const run = runDotfiles(fixture, ['status', 'link'])
 
@@ -270,7 +300,7 @@ test('link refuses two commands', (context) => {
 
 test('link stops without pruning when git fails', (context) => {
   const fixture = setup(context, ['config/a'])
-  writeManifest(fixture, '* config ~/.config\n')
+  writeManifest(fixture, 'shredder config ~/.config\n')
   runDotfiles(fixture, ['link'])
   writeFileSync(join(fixture.repository, '.git/index'), 'corrupt\n')
 
@@ -286,7 +316,7 @@ test('link stops without pruning when git fails', (context) => {
 test('link stops without pruning when the manifest vanishes', (context) => {
   const fixture = setup(context, ['a'])
   const manifest = join(fixture.repository, 'links.conf')
-  writeManifest(fixture, '* a ~/a\n')
+  writeManifest(fixture, 'shredder a ~/a\n')
   runDotfiles(fixture, ['link'])
   shim(
     fixture,
@@ -303,7 +333,7 @@ test('link stops without pruning when the manifest vanishes', (context) => {
 test('link stops without pruning when the manifest becomes a folder', (context) => {
   const fixture = setup(context, ['a'])
   const manifest = JSON.stringify(join(fixture.repository, 'links.conf'))
-  writeManifest(fixture, '* a ~/a\n')
+  writeManifest(fixture, 'shredder a ~/a\n')
   runDotfiles(fixture, ['link'])
   shim(
     fixture,
@@ -319,7 +349,7 @@ test('link stops without pruning when the manifest becomes a folder', (context) 
 
 test('link reads a last line without a newline', (context) => {
   const fixture = setup(context, ['a', 'b'])
-  writeManifest(fixture, '* a ~/a\n* b ~/b')
+  writeManifest(fixture, 'shredder a ~/a\nshredder b ~/b')
 
   runDotfiles(fixture, ['link'])
 
@@ -330,7 +360,7 @@ test('link expands a glob under a HOME with spaces', (context) => {
   const fixture = setup(context, ['a'])
   fixture.home = join(fixture.root, 'my home')
   mkdirSync(join(fixture.home, '.t3/one/rules'), { recursive: true })
-  writeManifest(fixture, '* a ~/.t3/*/rules/a\n')
+  writeManifest(fixture, 'shredder a ~/.t3/*/rules/a\n')
 
   const run = runDotfiles(fixture, ['link'])
 
@@ -346,7 +376,7 @@ test('link reads glob characters in HOME literally', (context) => {
   fixture.home = join(fixture.root, 'home[a]')
   mkdirSync(join(fixture.home, 'x'), { recursive: true })
   mkdirSync(join(fixture.root, 'homea/x'), { recursive: true })
-  writeManifest(fixture, '* a ~/*/a\n')
+  writeManifest(fixture, 'shredder a ~/*/a\n')
 
   runDotfiles(fixture, ['link'])
 
@@ -356,7 +386,7 @@ test('link reads glob characters in HOME literally', (context) => {
 
 test('link lets edits through a link reach the repository', (context) => {
   const fixture = setup(context, ['a'])
-  writeManifest(fixture, '* a ~/a\n')
+  writeManifest(fixture, 'shredder a ~/a\n')
   runDotfiles(fixture, ['link'])
 
   appendFileSync(join(fixture.home, 'a'), 'edited\n')
@@ -373,7 +403,7 @@ test('link runs a linked executable', (context) => {
   writeFileSync(tool, '#!/bin/sh\necho ran\n')
   chmodSync(tool, 0o755)
   git(fixture, 'add', 'tool.sh')
-  writeManifest(fixture, '* tool.sh ~/tool.sh\n')
+  writeManifest(fixture, 'shredder tool.sh ~/tool.sh\n')
 
   runDotfiles(fixture, ['link'])
 
@@ -389,7 +419,7 @@ test('link accepts a tracked link as a source', (context) => {
   mkdirSync(join(fixture.repository, 'config'))
   symlinkSync('/nonexistent/target', join(fixture.repository, 'config/profile'))
   git(fixture, 'add', 'config/profile')
-  writeManifest(fixture, '* config ~/.config\n')
+  writeManifest(fixture, 'shredder config ~/.config\n')
 
   const run = runDotfiles(fixture, ['link'])
 
@@ -404,7 +434,7 @@ test('link links a tracked link to a folder', (context) => {
   const fixture = setup(context, ['real/a'])
   symlinkSync('real', join(fixture.repository, 'alias'))
   git(fixture, 'add', 'alias')
-  writeManifest(fixture, '* alias ~/alias\n')
+  writeManifest(fixture, 'shredder alias ~/alias\n')
 
   const run = runDotfiles(fixture, ['link'])
 
@@ -414,7 +444,7 @@ test('link links a tracked link to a folder', (context) => {
 
 test('link accepts a source spelled with dot slash', (context) => {
   const fixture = setup(context, ['config/a'])
-  writeManifest(fixture, '* ./config/ ~/.config\n')
+  writeManifest(fixture, 'shredder ./config/ ~/.config\n')
 
   runDotfiles(fixture, ['link'])
 
@@ -426,9 +456,9 @@ test('link accepts a source spelled with dot slash', (context) => {
 
 test('link accepts a source with a double slash', (context) => {
   const fixture = setup(context, ['config/a'])
-  writeManifest(fixture, '* config ~/.config\n')
+  writeManifest(fixture, 'shredder config ~/.config\n')
   runDotfiles(fixture, ['link'])
-  writeManifest(fixture, '* config// ~/.config\n')
+  writeManifest(fixture, 'shredder config// ~/.config\n')
 
   const run = runDotfiles(fixture, ['link'])
 
@@ -441,7 +471,7 @@ test('link accepts a source with a double slash', (context) => {
 
 test('link links a directory source into HOME', (context) => {
   const fixture = setup(context, ['home/a'])
-  writeManifest(fixture, '* home ~/\n')
+  writeManifest(fixture, 'shredder home ~/\n')
 
   const run = runDotfiles(fixture, ['link'])
 
@@ -453,12 +483,12 @@ test('link reads the full destination of a link', (context) => {
   const fixture = setup(context, ['a'])
   const target = join(fixture.home, 'a')
   const elsewhere = join(fixture.repository, 'a\n')
-  writeManifest(fixture, '* a ~/a\n')
+  writeManifest(fixture, 'shredder a ~/a\n')
   runDotfiles(fixture, ['link'])
   writeFileSync(elsewhere, '')
   rmSync(target)
   symlinkSync(elsewhere, target)
-  writeManifest(fixture, '')
+  writeManifest(fixture, 'shredder a -\n')
 
   runDotfiles(fixture, ['link'])
 
