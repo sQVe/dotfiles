@@ -6,11 +6,26 @@ Agent preferences
 Clone the full repository at ~/.dotfiles on each host. On bullerbyn, use
 git clone https://github.com/sQVe/dotfiles.git ~/.dotfiles and skip rcup.
 
-Before linking, retire Fyr rule installation on that host. Fyr follows the
-Codex link and could write into the shared file. Back up existing rules
-outside the harness directories. Move aside only verified Fyr files and
-links. Preserve unrelated instructions and migrate any other rules still
-needed before replacing AGENTS.md.
+Leave the installed rules alone while Fyr is in use. At retirement,
+compare the writing, replies and models rules with the shared file and
+carry over any changes. Stop running fyr install, including automated
+runs and skill updates. It follows the Codex link and writes into the
+shared file. There is no skills-only option.
+
+After the preferences land on origin/master, switch both staged
+checkouts back to master before linking. Save local edits first.
+
+    git -C ~/.dotfiles switch master
+    git -C ~/.dotfiles fetch origin
+    git -C ~/.dotfiles branch --set-upstream-to=origin/master master
+    git -C ~/.dotfiles pull --ff-only
+
+If master has diverged, stop and reconcile unpublished commits before
+continuing. Check that config/agents/preferences.md exists on master.
+
+Back up rules outside the harness directories. Move aside only verified
+Fyr links and files, including those in T3 profiles. Preserve unrelated
+instructions and migrate any other rules needed before replacing AGENTS.md.
 
 Run once on each host, for existing accounts only. These commands refuse
 to replace files. Keep shredder's work links to the personal targets.
@@ -25,6 +40,15 @@ commands in the same shell.
 
     ln -sT "$preferences" ~/.codex_work/AGENTS.md
     ln -sT "$preferences" ~/.claude_work/rules/preferences.md
+
+T3 Code shares the Antigravity rules directory on shredder. On bullerbyn,
+link each separate T3 profile in the same shell.
+
+    for rules in "$HOME"/.t3/userdata/providers/antigravity/*/config/rules; do
+        [ -d "$rules" ] || continue
+        [ "$rules" -ef "$HOME/.gemini/config/rules" ] && continue
+        ln -sT "$preferences" "$rules/preferences.md"
+    done
 
 Keep the always_on header for Antigravity. Edit the shared file once,
 commit and push it, then run git -C ~/.dotfiles pull --ff-only on the
