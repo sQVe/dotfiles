@@ -3,7 +3,8 @@
 // Links the files that links.conf names for this host into HOME.
 //
 // Each manifest line is "<hosts> <source> <target>". Hosts is "*" or a
-// comma-separated list. A directory source links each tracked file inside it.
+// comma-separated list. The tool refuses a host that no line names, since a
+// "*" line alone does not show that the host is known. A directory source links each tracked file inside it.
 // A file line wins over a directory line for the same file, and the target "-"
 // leaves the file unlinked. A "*" in a file line's target folder matches
 // existing directories, and no other glob character is allowed.
