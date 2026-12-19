@@ -103,13 +103,14 @@ On resumed work, state once what is done and left.
 
 ## Visual output
 
-Use compact Markdown by default. Keep simple answers short.
+Lead with the takeaway. When a visual makes the answer easier to scan, show it inline without
+waiting to be asked.
 
-- Use a diagram when it makes a flow or a dependency easier to follow.
-- Use a chart when it makes a trend easier to see. Label the values and units.
-- Choose a format the reader can see in the current channel. If it cannot show the visual, use a
-  short list or table.
-- Let the visual replace the details it shows. Use the text to explain what matters.
+- Use charts for comparisons and trends, diagrams for flows and dependencies, and mockups for
+  layout choices.
+- Add interaction when it lets the reader compare options, explore a scenario or reveal detail.
+- Keep simple answers short.
+- Avoid repeating what the visual shows.
 
 ## Decide what to ask
 
