@@ -49,6 +49,21 @@ through a linked folder, which may hold a link dotfiles made.
     done
     rmdir -p ~/.share/nvm ~/.share/gtksourceview-2.0/styles 2>/dev/null
 
+Codex skill descriptions
+========================
+
+On shredder and bullerbyn, show skill descriptions so Codex can choose
+Sakto skills from a request. Run this on each host for both profiles.
+
+    for profile in "$HOME/.codex" "$HOME/.codex_work"; do
+        echo "$profile"
+        CODEX_HOME="$profile" codex features disable omit_skill_descriptions
+        CODEX_HOME="$profile" codex features list | grep omit_skill_descriptions
+    done
+
+Check that both rows end in false. Start new Codex sessions to load the
+descriptions. Each profile keeps its own config.toml.
+
 Agent preferences
 =================
 
