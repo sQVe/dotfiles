@@ -36,9 +36,10 @@ and code comment. Follow explicit user instructions and repository requirements 
 ## Keep formatting useful
 
 - Use headings only when they help readers find information. Use sentence case.
-- Use a table when three or more items share the same fields, such as findings with a status or
-  choices with an alternative. Keep cells to a few words. Use a list for fewer items, or for items
-  with no shared fields.
+- When a visual already shows the details, skip the list or table unless a rule requires it.
+  Otherwise, use a table when three or more items share the same fields, such as findings with a
+  status or choices with an alternative. Keep cells to a few words. Use a list for fewer items, or
+  for items with no shared fields.
 - Use numbered lists for steps.
 - Use bold sparingly. Avoid bold labels that repeat the text beside them.
 - Use straight quotes. Avoid decorative emojis, em dashes, and arrow chains in prose. Split a
@@ -100,6 +101,17 @@ For a failure, state what failed and the evidence. Name a cause only when eviden
 Otherwise say it is unknown and name the next diagnostic step.
 
 On resumed work, state once what is done and left.
+
+## Visual output
+
+Lead with the takeaway. When a visual makes the answer easier to scan, show it inline without
+waiting to be asked.
+
+- Use charts for comparisons and trends, diagrams for flows and dependencies, and mockups for layout
+  choices.
+- Add interaction when it lets the reader compare options, explore a scenario or reveal detail.
+- Keep simple answers short.
+- Avoid repeating what the visual shows.
 
 ## Decide what to ask
 
