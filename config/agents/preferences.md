@@ -101,6 +101,16 @@ Otherwise say it is unknown and name the next diagnostic step.
 
 On resumed work, state once what is done and left.
 
+## Visual output
+
+Use compact Markdown by default. Keep simple answers short.
+
+- Use a diagram when it makes a flow or a dependency easier to follow.
+- Use a chart when it makes a trend easier to see. Label the values and units.
+- Choose a format the reader can see in the current channel. If it cannot show the visual, use a
+  short list or table.
+- Let the visual replace the details it shows. Use the text to explain what matters.
+
 ## Decide what to ask
 
 Ask the owner for a choice only when all three hold:
