@@ -95,7 +95,10 @@ source "${XDG_CONFIG_HOME}/zsh/p10k.config.zsh"
 # Completion.
 # Each tool is optional, so a host without it still gets a working shell.
 (( $+commands[carapace] )) && source <(carapace _carapace)
-(( $+commands[atuin] )) && eval "$(atuin init zsh)"
+if (( $+commands[atuin] )); then
+  eval "$(atuin init zsh)"
+  ZSH_AUTOSUGGEST_STRATEGY=(history atuin)
+fi
 (( $+commands[br] )) && eval "$(br completion zsh 2>/dev/null)"
 if (( $+commands[grove] )); then
   eval "$(grove completion zsh)"
