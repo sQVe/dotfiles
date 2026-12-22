@@ -67,42 +67,9 @@ descriptions. Each profile keeps its own config.toml.
 Agent preferences
 =================
 
-Leave the installed rules alone while Fyr is in use. At retirement,
-compare the writing, replies and models rules with the shared file and
-carry over any changes. Stop running fyr install, including automated
-runs and skill updates. It follows the Codex link and writes into the
-shared file. There is no skills-only option.
-
-After the preferences land on origin/master, switch both staged
-checkouts back to master before linking. Save local edits first.
-
-    git -C ~/.dotfiles switch master
-    git -C ~/.dotfiles fetch origin
-    git -C ~/.dotfiles branch --set-upstream-to=origin/master master
-    git -C ~/.dotfiles pull --ff-only
-
-If master has diverged, stop and reconcile unpublished commits before
-continuing. Check that config/agents/preferences.md exists on master.
-
-Back up rules outside the harness directories. Move aside only verified
-Fyr links and files, including those in T3 profiles. Preserve unrelated
-instructions and migrate any other rules needed before replacing AGENTS.md.
-
-In links.conf, replace the config/agents/preferences.md line that ends in "-"
-with these lines. Keep shredder's work links to the personal targets. The
-glob line links each T3 profile on bullerbyn once, and skips a profile whose
-rules directory is the shared Gemini one. dotfiles link refuses a line
-whose top folder, such as ~/.codex_work, is missing, so keep only the lines
-for accounts that exist on each host.
-
-    *          config/agents/preferences.md  ~/.codex/AGENTS.md
-    *          config/agents/preferences.md  ~/.claude/rules/preferences.md
-    *          config/agents/preferences.md  ~/.gemini/config/rules/preferences.md
-    bullerbyn  config/agents/preferences.md  ~/.codex_work/AGENTS.md
-    bullerbyn  config/agents/preferences.md  ~/.claude_work/rules/preferences.md
-    bullerbyn  config/agents/preferences.md  ~/.t3/userdata/providers/antigravity/*/config/rules/preferences.md
-
-Commit and push, pull on the other host, and run dotfiles link on each.
+config/agents/preferences.md holds the personal rules every agent loads.
+links.conf links it for each account. On shredder the work accounts link to
+the personal targets, so they need no lines of their own.
 
 Keep the always_on header for Antigravity. Edit the shared file once,
 commit and push it, then run git -C ~/.dotfiles pull --ff-only on the
