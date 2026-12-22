@@ -42,6 +42,11 @@ config.set('content.notifications.enabled', False, 'https://www.netflix.com')
 config.set('content.register_protocol_handler', False, 'https://mail.google.com?extsrc=mailto&url=%25s')
 config.set('content.register_protocol_handler', False, 'https://calendar.google.com?cid=%25s')
 
+# Google sign-in rejects the built-in ua-google quirk ("This browser or app may
+# not be secure"). Firefox 135 works, see qutebrowser/qutebrowser#8492.
+c.content.site_specific_quirks.skip = ['ua-google']
+config.set('content.headers.user_agent', 'Mozilla/5.0 ({os_info}; rv:135.0) Gecko/20100101 Firefox/135', 'https://accounts.google.com/*')
+
 # Completion
 c.completion.cmd_history_max_items = -1
 c.completion.timestamp_format = '%Y-%m-%d'
