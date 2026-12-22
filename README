@@ -68,8 +68,8 @@ Agent preferences
 =================
 
 config/agents/preferences.md holds the personal rules every agent loads.
-links.conf links it for each account. On shredder the work accounts link to
-the personal targets, so they need no lines of their own.
+links.conf links it for each account. On shredder the Claude work account
+reaches it through the personal rules folder, so it needs no line.
 
 Keep the always_on header for Antigravity. Edit the shared file once,
 commit and push it, then run git -C ~/.dotfiles pull --ff-only on the
