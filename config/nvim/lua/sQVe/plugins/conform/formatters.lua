@@ -10,19 +10,19 @@ M.by_ft = {
   go = { 'goimports', 'gofumpt' },
   graphql = { 'prettier' },
   html = { 'prettier' },
-  javascript = { 'oxfmt', 'prettier', stop_after_first = true },
-  javascriptreact = { 'oxfmt', 'prettier', stop_after_first = true },
-  json = { 'oxfmt', 'prettier', stop_after_first = true },
-  jsonc = { 'oxfmt', 'prettier', stop_after_first = true },
+  javascript = { 'vp_fmt', 'oxfmt', 'prettier', stop_after_first = true },
+  javascriptreact = { 'vp_fmt', 'oxfmt', 'prettier', stop_after_first = true },
+  json = { 'vp_fmt', 'oxfmt', 'prettier', stop_after_first = true },
+  jsonc = { 'vp_fmt', 'oxfmt', 'prettier', stop_after_first = true },
   lua = { 'stylua' },
   markdown = { 'prettier', 'injected' },
   nix = { 'nixfmt' },
   rust = { 'rustfmt' },
   sh = { 'shfmt' },
   sql = { 'pg_format' },
-  toml = { 'taplo' },
-  typescript = { 'oxfmt', 'prettier', stop_after_first = true },
-  typescriptreact = { 'oxfmt', 'prettier', stop_after_first = true },
+  toml = { 'vp_fmt', 'taplo', stop_after_first = true },
+  typescript = { 'vp_fmt', 'oxfmt', 'prettier', stop_after_first = true },
+  typescriptreact = { 'vp_fmt', 'oxfmt', 'prettier', stop_after_first = true },
   typst = { 'typstyle' },
   yaml = { 'prettier' },
   ['_'] = { 'trim_newlines', 'trim_whitespace' },
@@ -40,11 +40,17 @@ M.override_formatting_settings = function()
   prettier.require_cwd = true
   stylua.require_cwd = true
 
-  oxfmt.cwd = util.root_file({
-    '.oxfmtrc.json',
-    '.oxfmtrc.jsonc',
-    'oxfmt.config.ts',
-  })
+  -- Vite Plus bundles Oxfmt without an oxfmt binary, so run it through vp.
+  require('conform').formatters.vp_fmt = {
+    command = util.from_node_modules('vp'),
+    args = { 'fmt', '--stdin-filepath', '$FILENAME' },
+    cwd = function(_, ctx)
+      return vim.fs.root(ctx.dirname, function(_, path)
+        return vim.uv.fs_stat(path .. '/node_modules/.bin/vp') ~= nil
+      end)
+    end,
+    require_cwd = true,
+  }
 
   shfmt.args = { '-filename', '$FILENAME', '-i', '2', '-bn', '-ci', '-sr' }
 end
