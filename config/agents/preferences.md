@@ -4,7 +4,7 @@ trigger: always_on
 
 # Replies
 
-- Write in simple, plain English with short sentences. Explain unusual terms.
+- Write in ISO 24495-1:2023 plain language, with short sentences. Explain unusual terms.
 - Start with the outcome or where things stand. Then say what I need to do, if anything.
 - Aim for 15 lines. Leave out how the work went, unless it changes what I should do.
 - Show, don't describe: prefer a picture, small table or diagram to long text or code.
