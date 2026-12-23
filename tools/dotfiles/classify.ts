@@ -1,5 +1,6 @@
 import { dirname } from 'node:path'
 
+import { adoptProblem, hasSameContent } from './adopt.ts'
 import type { Action, Context, Link, Situation } from './context.ts'
 import {
   existsOrIsLink,
@@ -19,6 +20,7 @@ import {
 type Classification =
   | { kind: 'ok' }
   | { kind: 'link' }
+  | { kind: 'adopt' }
   | { kind: 'replace' }
   | { kind: 'conflict'; reason: string }
 
@@ -98,14 +100,14 @@ function conflict(reason: string): Classification {
   return { kind: 'conflict', reason }
 }
 
-function classifyExisting(
-  situation: Situation,
-  target: string
-): Classification {
+function classifyExisting(situation: Situation, link: Link): Classification {
+  const { target, source } = link
   const destination = readLink(target)
 
   if (destination === undefined) {
-    return conflict('a real file')
+    const problem = adoptProblem(situation.context, target, source)
+
+    return problem === undefined ? { kind: 'adopt' } : conflict(problem)
   }
 
   if (isOurs(situation, target, destination)) {
@@ -145,7 +147,7 @@ function classify(situation: Situation, link: Link): Classification {
     return { kind: 'link' }
   }
 
-  return classifyExisting(situation, target)
+  return classifyExisting(situation, link)
 }
 
 export function isStale(situation: Situation, key: string, link: Link) {
@@ -188,6 +190,30 @@ function findPathsThroughChanges(situation: Situation, changing: Set<string>) {
   return problems
 }
 
+// Reports real files that would overwrite each other in one repository file.
+function findCompetingFiles(actions: Action[]) {
+  const adopted = new Map<string, string>()
+  const problems: string[] = []
+
+  for (const { kind, target, source } of actions) {
+    if (kind !== 'adopt') {
+      continue
+    }
+
+    const first = adopted.get(source)
+
+    if (first === undefined) {
+      adopted.set(source, target)
+    } else if (!hasSameContent(first, target)) {
+      problems.push(
+        `conflict ${target}: a real file that differs from ${first}, and both link to ${source}`
+      )
+    }
+  }
+
+  return problems
+}
+
 export function planActions(situation: Situation) {
   const actions: Action[] = []
   const problems: string[] = []
@@ -217,7 +243,10 @@ export function planActions(situation: Situation) {
     }
   }
 
-  problems.push(...findPathsThroughChanges(situation, changing))
+  problems.push(
+    ...findCompetingFiles(actions),
+    ...findPathsThroughChanges(situation, changing)
+  )
 
   return { actions, problems }
 }

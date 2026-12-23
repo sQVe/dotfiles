@@ -25,8 +25,9 @@ import {
   writeManifest,
 } from './testFixture.ts'
 
-test('link refuses a real file and changes nothing', (context) => {
+test('link refuses a real file when the repository file has unsaved changes', (context) => {
   const fixture = setup(context, ['a', 'b'])
+  writeFileSync(join(fixture.repository, 'b'), 'unsaved\n')
   writeFileSync(join(fixture.home, 'b'), 'local edit\n')
   writeManifest(fixture, 'shredder a ~/a\nshredder b ~/b\n')
 
@@ -35,7 +36,57 @@ test('link refuses a real file and changes nothing', (context) => {
   expectStatus(run, 1)
   expectOutput(run, `conflict ${fixture.home}/b`)
   assert.equal(readFileSync(join(fixture.home, 'b'), 'utf8'), 'local edit\n')
+  assert.equal(readFileSync(join(fixture.repository, 'b'), 'utf8'), 'unsaved\n')
   assert.ok(!existsOrIsLink(join(fixture.home, 'a')), 'linked a')
+})
+
+test('link refuses a real file for an untracked repository file', (context) => {
+  const fixture = setup(context)
+  writeFileSync(join(fixture.repository, 'a'), 'untracked\n')
+  writeFileSync(join(fixture.home, 'a'), 'local edit\n')
+  writeManifest(fixture, 'shredder a ~/a\n')
+
+  expectStatus(runDotfiles(fixture, ['link']), 1)
+  assert.equal(
+    readFileSync(join(fixture.repository, 'a'), 'utf8'),
+    'untracked\n'
+  )
+})
+
+test('link refuses a real folder', (context) => {
+  const fixture = setup(context, ['a'])
+  mkdirSync(join(fixture.home, 'a'))
+  writeManifest(fixture, 'shredder a ~/a\n')
+
+  const run = runDotfiles(fixture, ['link'])
+
+  expectStatus(run, 1)
+  expectOutput(run, `conflict ${fixture.home}/a: a real folder`)
+})
+
+test('link refuses a real file when the source is a link', (context) => {
+  const fixture = setup(context, ['a'])
+  symlinkSync('a', join(fixture.repository, 'alias'))
+  git(fixture, 'add', 'alias')
+  writeFileSync(join(fixture.home, 'alias'), 'local edit\n')
+  writeManifest(fixture, 'shredder alias ~/alias\n')
+
+  expectStatus(runDotfiles(fixture, ['link']), 1)
+  assert.equal(readFileSync(join(fixture.repository, 'a'), 'utf8'), 'a\n')
+})
+
+test('link refuses two different real files for one source', (context) => {
+  const fixture = setup(context, ['a'])
+  writeFileSync(join(fixture.home, 'one'), 'one\n')
+  writeFileSync(join(fixture.home, 'two'), 'two\n')
+  writeManifest(fixture, 'shredder a ~/one\nshredder a ~/two\n')
+
+  const run = runDotfiles(fixture, ['link'])
+
+  expectStatus(run, 1)
+  expectOutput(run, `conflict ${fixture.home}/two`)
+  assert.equal(readFileSync(join(fixture.home, 'one'), 'utf8'), 'one\n')
+  assert.equal(readFileSync(join(fixture.repository, 'a'), 'utf8'), 'a\n')
 })
 
 test('link refuses a link that points outside the repository', (context) => {

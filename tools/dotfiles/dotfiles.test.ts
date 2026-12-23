@@ -6,7 +6,9 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
+  readdirSync,
   rmSync,
+  statSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs'
@@ -225,6 +227,54 @@ test('link keeps a recorded target that became a real file', (context) => {
   runDotfiles(fixture, ['link'])
 
   assert.equal(readFileSync(target, 'utf8'), 'now mine\n')
+})
+
+test('link moves a real file into the repository and links it', (context) => {
+  const fixture = setup(context, ['a', 'b'])
+  const target = join(fixture.home, 'a')
+  const source = join(fixture.repository, 'a')
+  writeFileSync(target, 'local edit\n', { mode: 0o600 })
+  chmodSync(source, 0o755)
+  writeManifest(fixture, 'shredder a ~/a\nshredder b ~/b\n')
+
+  const run = runDotfiles(fixture, ['link'])
+
+  expectStatus(run, 0)
+  expectOutput(run, `adopt ${target}`)
+  expectLink(target, source)
+  expectLink(join(fixture.home, 'b'), join(fixture.repository, 'b'))
+  assert.equal(readFileSync(source, 'utf8'), 'local edit\n')
+  assert.equal(statSync(source).mode & 0o777, 0o700)
+  assert.deepEqual(
+    readdirSync(fixture.home).filter((name) => name.startsWith('.dotfiles-')),
+    []
+  )
+  assert.equal(runDotfiles(fixture, ['status']).output, '')
+})
+
+test('link adopts a real file that matches unsaved repository changes', (context) => {
+  const fixture = setup(context, ['a'])
+  const target = join(fixture.home, 'a')
+  writeFileSync(join(fixture.repository, 'a'), 'same\n')
+  writeFileSync(target, 'same\n')
+  writeManifest(fixture, 'shredder a ~/a\n')
+
+  expectStatus(runDotfiles(fixture, ['link']), 0)
+  expectLink(target, join(fixture.repository, 'a'))
+})
+
+test('a dry run leaves a real file in place', (context) => {
+  const fixture = setup(context, ['a'])
+  const target = join(fixture.home, 'a')
+  writeFileSync(target, 'local edit\n')
+  writeManifest(fixture, 'shredder a ~/a\n')
+
+  const run = runDotfiles(fixture, ['link', '--dry-run'])
+
+  expectStatus(run, 0)
+  expectOutput(run, `adopt ${target}`)
+  assert.equal(readFileSync(target, 'utf8'), 'local edit\n')
+  assert.equal(readFileSync(join(fixture.repository, 'a'), 'utf8'), 'a\n')
 })
 
 test('link is quiet when nothing changes', (context) => {

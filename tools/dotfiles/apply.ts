@@ -10,6 +10,7 @@ import {
 } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 
+import { adoptProblem, copyIntoRepository, hasSameContent } from './adopt.ts'
 import { escapeReason, isOurs, isStale } from './classify.ts'
 import type { Action, Situation } from './context.ts'
 import { DotfilesError, describe } from './errors.ts'
@@ -127,6 +128,39 @@ function replace(situation: Situation, action: Action) {
   removeAside(aside)
 }
 
+// If the link fails after the copy, both files hold the same content, so
+// the next run can adopt the target again.
+function adopt(situation: Situation, action: Action) {
+  ensureInsideHome(situation, action.target)
+
+  const aside = moveAside(action.target)
+
+  try {
+    // A parent can turn into a link between the check and the move.
+    ensureInsideHome(situation, action.target)
+
+    const problem = adoptProblem(situation.context, aside.moved, action.source)
+
+    if (problem !== undefined) {
+      throw new DotfilesError(problem)
+    }
+
+    copyIntoRepository(aside.moved, action.source)
+
+    // A program that still has the file open can write to it during the copy.
+    if (!hasSameContent(aside.moved, action.source)) {
+      throw changedSincePlan(action.target)
+    }
+
+    symlinkSync(action.source, action.target)
+  } catch (error) {
+    restore(aside, action.target)
+    throw error
+  }
+
+  removeAside(aside)
+}
+
 function link(situation: Situation, action: Action) {
   ensureInsideHome(situation, action.target)
   mkdirSync(dirname(action.target), { recursive: true })
@@ -144,7 +178,7 @@ function link(situation: Situation, action: Action) {
 // Applies each action and returns how many failed. A failure does not stop
 // the rest, so the state file records every link as it stands.
 export function applyActions(situation: Situation, actions: Action[]) {
-  const steps = { link, replace, prune }
+  const steps = { link, adopt, replace, prune }
   let failures = 0
 
   for (const action of actions) {

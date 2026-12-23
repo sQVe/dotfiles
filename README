@@ -16,9 +16,13 @@ are shredder's.
     ~/.dotfiles/tools/dotfiles/dotfiles.ts link --dry-run
     ~/.dotfiles/tools/dotfiles/dotfiles.ts link
 
-The tool refuses to replace a real file or a link that points outside the
-repository. It then reports the conflict and changes nothing. Move the file
-aside or delete it, and run it again.
+When a real file is in the way, the tool copies its content into the
+repository and replaces the file with the link. Review the result with git
+diff, then commit it or restore the old version.
+
+The tool refuses to overwrite a repository file with changes that are not
+staged or committed, and to replace a real folder or a link that points
+outside the repository. It then reports the conflict and changes nothing.
 
 Run dotfiles status to see missing, stale and conflicting links. After
 changing the tool, run pnpm install, pnpm check and pnpm test in

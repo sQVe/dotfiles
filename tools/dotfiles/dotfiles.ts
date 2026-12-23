@@ -9,11 +9,14 @@
 // leaves the file unlinked. A "*" in a file line's target folder matches
 // existing directories, and no other glob character is allowed.
 //
-// A planned target that already links into the repository is adopted. Every
+// A planned target that already links into the repository is taken over. Every
 // planned link is recorded in the state file, and only a recorded link that
 // still points at its recorded source is removed when it leaves the manifest.
-// The tool never replaces a real file or a link that points elsewhere. When
-// anything blocks the plan, it reports each problem and changes nothing.
+// A real file at a planned target is adopted: its content replaces the
+// repository file, and the link replaces it. The tool refuses this when Git
+// does not hold the repository file's content. It never replaces a real folder
+// or a link that points elsewhere. When anything blocks the plan, it reports
+// each problem and changes nothing.
 
 import { execFileSync } from 'node:child_process'
 import { realpathSync } from 'node:fs'
