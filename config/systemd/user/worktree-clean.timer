@@ -1,5 +1,5 @@
 [Unit]
-Description=Remove merged worktrees and strip build output from idle ones timer
+Description=Remove finished worktrees that T3 does not manage timer
 
 [Timer]
 OnCalendar=Sun 12:00

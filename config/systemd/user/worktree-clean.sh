@@ -3,6 +3,7 @@ set -euo pipefail
 
 code_root="${WORKTREE_CLEAN_ROOT:-${HOME}/code}"
 idle_days="${WORKTREE_CLEAN_IDLE_DAYS:-14}"
+t3_database="${WORKTREE_CLEAN_T3_DATABASE:-${HOME}/.t3/userdata/statev2.sqlite}"
 dry_run=false
 
 # Ignored directories that a reinstall or rebuild recreates, plus agent working data (.tau, .cape)
@@ -12,7 +13,7 @@ dry_run=false
 disposable_ignored_pattern='(^|/)(node_modules|\.next|\.turbo|dist|build|out|target|coverage|\.cache|\.vite|\.svelte-kit|\.direnv|\.pnpm-store|\.fallow|\.stryker-tmp|\.wrangler|\.tau|\.cape|dist-[^/]+)/|(^|/)(\.husky|\.vite-hooks)/_/|\.tsbuildinfo$|\.eslintcache$|(^|/)\.DS_Store$|(^|/)(stryker|npm-debug|yarn-error|yarn-debug|pnpm-debug|lerna-debug)\.log$'
 
 # File names that hold secrets. A match anywhere in a worktree, even inside a disposable directory
-# such as build/, blocks removal and stripping.
+# such as build/, blocks removal.
 secret_name_filters=(
   -name '.env' -o -name '.env.*' -o -name '.env-*' -o -name '.env_*' -o -name '.envrc'
   -o -name '.dev.vars' -o -name '.dev.vars.*' -o -name '*.pem' -o -name '*.key' -o -name '*.p12'
@@ -20,17 +21,15 @@ secret_name_filters=(
   -o -name '.netrc'
 )
 
-stripped_directory_names=(node_modules .next .turbo)
-strip_search_depth=6
-
 removed_count=0
-stripped_count=0
 skipped_dirty_count=0
 skipped_young_count=0
+skipped_t3_count=0
 error_count=0
 kept_count=0
 
 scratch_directory=""
+declare -A t3_worktrees=()
 
 # Logs go to stderr, because several functions print their result on stdout.
 log() {
@@ -79,12 +78,32 @@ parse_arguments() {
   fi
 }
 
-# Agent worktrees under this directory are removed by the T3 app itself.
+# Reads the worktree of every T3 thread, deleted threads included, because T3 cleans those up itself.
+# Fails when the list cannot be read or is empty, so a changed database never makes T3's worktrees
+# look unowned.
+load_t3_worktrees() {
+  local paths_file="${scratch_directory}/t3-worktrees"
+  local worktree
+
+  sqlite3 -readonly -cmd '.timeout 10000' "${t3_database}" \
+    "SELECT DISTINCT json_extract(payload_json, '$.worktreePath')
+     FROM orchestration_v2_projection_threads
+     WHERE json_extract(payload_json, '$.worktreePath') IS NOT NULL" > "${paths_file}" || return 1
+
+  while IFS= read -r worktree; do
+    if [[ -n ${worktree} ]]; then
+      t3_worktrees["${worktree%/}"]=1
+    fi
+  done < "${paths_file}"
+
+  ((${#t3_worktrees[@]} > 0))
+}
+
 is_t3_worktree() {
   local worktree="${1}"
   local t3_root="${code_root}/worktrees"
 
-  [[ ${worktree} == "${t3_root}" || ${worktree} == "${t3_root}/"* ]]
+  [[ ${worktree} == "${t3_root}/"* || -n ${t3_worktrees["${worktree}"]:-} ]]
 }
 
 # Only real paths under the code root qualify. A path that resolves elsewhere through a symlink is
@@ -479,149 +498,6 @@ compare_with_checked_state() {
   printf 'changed\n'
 }
 
-# Writes NUL-separated build output directories, relative to the worktree, to the given file.
-list_strippable_directories() {
-  local worktree="${1}"
-  local output_file="${2}"
-  local name_filters=()
-  local name
-
-  for name in "${stripped_directory_names[@]}"; do
-    if ((${#name_filters[@]} > 0)); then
-      name_filters+=(-o)
-    fi
-    name_filters+=(-name "${name}")
-  done
-
-  (
-    cd "${worktree}" \
-      && find . -mindepth 1 -maxdepth "${strip_search_depth}" -path ./.git -prune -o \
-        -type d \( "${name_filters[@]}" \) -print0 -prune
-  ) > "${output_file}"
-}
-
-# Prints why a directory must be kept, or nothing when it may be stripped: it must belong to the
-# worktree itself, not to a repository nested in it, git must ignore it, and it must hold no tracked
-# file, secret file or nested repository. The directory is relative to the worktree. Fails when git
-# or find fails.
-strip_blocker_of() {
-  local worktree="${1}"
-  local relative_path="${2#./}"
-  local owning_repository
-  local ignore_status=0
-  local tracked_files
-  local secret_files
-  local nested_repositories
-
-  owning_repository=$(git -C "${worktree}/${relative_path}" rev-parse --show-toplevel) || return 1
-
-  if [[ ${owning_repository} != "${worktree}" ]]; then
-    printf 'inside a nested repository\n'
-    return
-  fi
-
-  git -C "${worktree}" check-ignore --quiet -- "${relative_path}" || ignore_status=$?
-
-  if ((ignore_status == 1)); then
-    printf 'not ignored\n'
-    return
-  fi
-
-  if ((ignore_status != 0)); then
-    return 1
-  fi
-
-  tracked_files=$(git -C "${worktree}" ls-files -- ":(literal)${relative_path}") || return 1
-
-  if [[ -n ${tracked_files} ]]; then
-    printf 'holds tracked files\n'
-    return
-  fi
-
-  secret_files=$(list_secret_files "${worktree}" "./${relative_path}") || return 1
-
-  if [[ -n ${secret_files} ]]; then
-    printf 'holds secret files: %s\n' "$(printf '%s' "${secret_files}" | tr '\n' ' ')"
-    return
-  fi
-
-  nested_repositories=$(list_nested_repositories "${worktree}" "./${relative_path}") || return 1
-
-  if [[ -n ${nested_repositories} ]]; then
-    printf 'holds a nested repository\n'
-  fi
-}
-
-# Deletes one directory, relative to the worktree, after the final checks. A dry run runs the same
-# checks and only reports. Fails when a check or the deletion fails.
-strip_directory() {
-  local worktree="${1}"
-  local directory="${worktree}/${2#./}"
-  local checked_state="${3}"
-  local comparison
-  local blocker
-
-  comparison=$(compare_with_checked_state "${worktree}" "${checked_state}") || return 1
-
-  if [[ ${comparison} != "same" ]]; then
-    log "keep ${directory}: worktree changed during the run"
-    return
-  fi
-
-  blocker=$(strip_blocker_of "${worktree}" "${2}") || return 1
-
-  if [[ -n ${blocker} ]]; then
-    log "keep ${directory}: ${blocker}"
-    return
-  fi
-
-  if [[ ${dry_run} == true ]]; then
-    log "dry-run: would strip ${directory}"
-    printf 'stripped\n' >> "${scratch_directory}/strip-results"
-    return
-  fi
-
-  rm -rf -- "${directory}" || return 1
-  log "stripped ${directory}"
-  printf 'stripped\n' >> "${scratch_directory}/strip-results"
-}
-
-strip_build_output() {
-  local worktree="${1}"
-  local checked_state="${2}"
-  local directories_file="${scratch_directory}/strippable"
-  local directory
-  local nested_repositories
-
-  : > "${scratch_directory}/strip-results"
-
-  # A nested repository may hold unpushed work that depends on the build output around it.
-  if ! nested_repositories=$(list_nested_repositories "${worktree}" .); then
-    record_error "${worktree}" "could not list nested repositories"
-    return
-  fi
-
-  if [[ -n ${nested_repositories} ]]; then
-    log "keep build output in ${worktree}: holds nested repositories: $(printf '%s' "${nested_repositories}" | tr '\n' ' ')"
-    return
-  fi
-
-  if ! list_strippable_directories "${worktree}" "${directories_file}"; then
-    record_error "${worktree}" "could not list build output"
-    return
-  fi
-
-  while IFS= read -r -d '' directory; do
-    if ! strip_directory "${worktree}" "${directory}" "${checked_state}"; then
-      record_error "${worktree}/${directory#./}" "could not check or strip"
-    fi
-  done < "${directories_file}"
-
-  if [[ -s ${scratch_directory}/strip-results ]]; then
-    stripped_count=$((stripped_count + 1))
-  fi
-}
-
 is_removal_candidate() {
   local worktree="${1}"
   local branch="${2}"
@@ -750,27 +626,6 @@ clean_worktree() {
   fi
 
   kept_count=$((kept_count + 1))
-  strip_build_output "${worktree}" "${checked_state}"
-}
-
-prune_pnpm_store() {
-  if ((removed_count + stripped_count == 0)); then
-    return
-  fi
-
-  if ! command -v pnpm > /dev/null; then
-    log "pnpm not found, skipping store prune"
-    return
-  fi
-
-  if [[ ${dry_run} == true ]]; then
-    log "dry-run: would run pnpm store prune"
-    return
-  fi
-
-  if ! pnpm store prune; then
-    record_error "pnpm store" "prune failed"
-  fi
 }
 
 clean_repository() {
@@ -787,7 +642,12 @@ clean_repository() {
   fi
 
   while IFS= read -r -d '' worktree && IFS= read -r -d '' branch; do
-    if is_t3_worktree "${worktree}" || ! is_real_path_inside_code_root "${worktree}"; then
+    if ! is_real_path_inside_code_root "${worktree}"; then
+      continue
+    fi
+
+    if is_t3_worktree "${worktree}"; then
+      skipped_t3_count=$((skipped_t3_count + 1))
       continue
     fi
 
@@ -817,6 +677,11 @@ main() {
   trap cleanup_scratch EXIT
   repositories_file="${scratch_directory}/repositories"
 
+  if ! load_t3_worktrees; then
+    log "could not read T3's worktrees from ${t3_database}, so nothing was removed"
+    exit 1
+  fi
+
   if ! find_repositories "${repositories_file}"; then
     log "could not list repositories under ${code_root}" >&2
     exit 1
@@ -826,9 +691,7 @@ main() {
     clean_repository "${code_root}/${git_directory#./}" "${now}"
   done < "${repositories_file}"
 
-  prune_pnpm_store
-
-  log "removed ${removed_count}, stripped ${stripped_count}, kept ${kept_count}, skipped as dirty ${skipped_dirty_count}, skipped as active ${skipped_young_count}, errors ${error_count}"
+  log "removed ${removed_count}, kept ${kept_count}, skipped as dirty ${skipped_dirty_count}, skipped as active ${skipped_young_count}, skipped as T3 ${skipped_t3_count}, errors ${error_count}"
 
   if ((error_count > 0)); then
     exit 1

@@ -1,9 +1,9 @@
 [Unit]
-Description=Remove merged worktrees and strip build output from idle ones
+Description=Remove finished worktrees that T3 does not manage
 
 [Service]
 Type=oneshot
-ExecStart=/usr/bin/bash %h/.config/systemd/user/worktree-clean.sh --dry-run
+ExecStart=/usr/bin/bash %h/.config/systemd/user/worktree-clean.sh
 SyslogIdentifier=worktree-clean
 TimeoutStartSec=1h
 Nice=19
