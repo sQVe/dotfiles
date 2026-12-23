@@ -22,6 +22,8 @@ trigger: always_on
 
 - Prefer the simplest solution that is robust and correct. Suggest removing before adding.
 - Never credit AI tools in commits or pull requests.
+- Put large temporary work, such as test copies, in `/var/tmp`, never in `~/.cache`. Delete it when
+  you are done.
 
 # Links on GitHub
 
