@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import {
   mkdirSync,
@@ -106,6 +107,90 @@ test('a replace keeps a real file that appeared after the plan', () => {
   assert.equal(failures, 1)
   assert.equal(readFileSync(link.target, 'utf8'), 'mine\n')
   assert.deepEqual(leftovers(), [])
+})
+
+test('an adopt puts the file back when the repository file changed after the plan', () => {
+  const link = {
+    target: join(root, 'home/a'),
+    source: join(root, 'home/repo/a'),
+  }
+  const situation = createSituation([link])
+  const actions: Action[] = [{ ...link, kind: 'adopt' }]
+  execFileSync('git', ['-C', join(root, 'home/repo'), 'init', '-q'])
+  writeFileSync(link.target, 'mine\n')
+
+  const failures = applyActions(situation, actions)
+
+  assert.equal(failures, 1)
+  assert.equal(readFileSync(link.target, 'utf8'), 'mine\n')
+  assert.equal(readFileSync(link.source, 'utf8'), 'a\n')
+  assert.deepEqual(leftovers(), [])
+})
+
+test('an adopt keeps a file that has the name of its pending copy', () => {
+  const link = {
+    target: join(root, 'home/a'),
+    source: join(root, 'home/repo/a'),
+  }
+  const pending = `${link.source}.${process.pid}`
+  writeFileSync(link.target, 'a\n')
+  writeFileSync(pending, 'precious\n')
+
+  const failures = applyActions(createSituation([link]), [
+    { ...link, kind: 'adopt' },
+  ])
+
+  assert.equal(failures, 1)
+  assert.equal(readFileSync(pending, 'utf8'), 'precious\n')
+  assert.equal(readFileSync(link.target, 'utf8'), 'a\n')
+})
+
+test('an adopt puts back a file from a parent that became a link out of HOME', () => {
+  const outside = join(root, 'outside')
+  const link = {
+    target: join(root, 'home/p/a'),
+    source: join(root, 'home/repo/a'),
+  }
+  mkdirSync(outside)
+  mkdirSync(join(root, 'home/p'))
+  writeFileSync(join(outside, 'a'), 'a\n')
+  const original = fs.mkdtempSync
+  mock.method(fs, 'mkdtempSync', (prefix: string) => {
+    rmSync(join(root, 'home/p'), { recursive: true })
+    symlinkSync(outside, join(root, 'home/p'))
+    return original(prefix)
+  })
+  syncBuiltinESMExports()
+
+  const failures = applyActions(createSituation([link]), [
+    { ...link, kind: 'adopt' },
+  ])
+
+  assert.equal(failures, 1)
+  assert.ok(fs.lstatSync(join(outside, 'a')).isFile())
+  assert.deepEqual(readdirSync(outside), ['a'])
+})
+
+test('an adopt puts the file back when it is written during the copy', () => {
+  const link = {
+    target: join(root, 'home/a'),
+    source: join(root, 'home/repo/a'),
+  }
+  writeFileSync(link.target, 'a\n')
+  const descriptor = fs.openSync(link.target, 'a')
+  after('renameSync', (_, destination) => {
+    if (destination === link.source) {
+      writeFileSync(descriptor, 'late\n')
+    }
+  })
+
+  const failures = applyActions(createSituation([link]), [
+    { ...link, kind: 'adopt' },
+  ])
+  fs.closeSync(descriptor)
+
+  assert.equal(failures, 1)
+  assert.equal(readFileSync(link.target, 'utf8'), 'a\nlate\n')
 })
 
 test('a prune keeps a real file that appeared after the plan', () => {

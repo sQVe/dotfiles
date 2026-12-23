@@ -21,4 +21,4 @@ export type Situation = {
   recorded: Map<string, Link>
 }
 
-export type Action = Link & { kind: 'link' | 'replace' | 'prune' }
+export type Action = Link & { kind: 'link' | 'adopt' | 'replace' | 'prune' }
