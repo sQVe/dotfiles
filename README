@@ -24,31 +24,6 @@ Run dotfiles status to see missing, stale and conflicting links. After
 changing the tool, run pnpm install, pnpm check and pnpm test in
 tools/dotfiles.
 
-Moving from rcm
-===============
-
-Run once on shredder after dotfiles link succeeds. It removes the links
-rcm made that the manifest no longer names, and only those that still
-point at the repository file rcm linked them to. It skips a path reached
-through a linked folder, which may hold a link dotfiles made.
-
-    for old in ~/.config/cargo/config.toml ~/.config/rcrc \
-        ~/.config/zsh/host-zshenv ~/.config/zsh/zimrc \
-        ~/.config/zsh/zshenv ~/.config/zsh/zshrc \
-        ~/.share/nvm/default-packages \
-        ~/.share/gtksourceview-2.0/styles/sqve.xml; do
-        [ -L "$old" ] || continue
-        parent="${old%/*}"
-        [ "$(cd -P -- "$parent" && pwd)" = "$parent" ] || continue
-        case "$old" in
-            "$HOME"/.share/*) source="local/share/${old#"$HOME"/.share/}" ;;
-            *) source="${old#"$HOME"/.}" ;;
-        esac
-        destination="$(readlink -- "$old"; echo .)"
-        [ "${destination%?.}" = "$HOME/.dotfiles/$source" ] && rm -- "$old"
-    done
-    rmdir -p ~/.share/nvm ~/.share/gtksourceview-2.0/styles 2>/dev/null
-
 Codex skill descriptions
 ========================
 
