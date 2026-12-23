@@ -15,7 +15,8 @@ trigger: always_on
 - Ask only about my priorities, preferences, risks or costs. Look up facts yourself.
 - Number the questions, recommend an answer for each, and make each one clear on its own.
 - If the work does not depend on my answer, keep going.
-- Always ask before you merge, release, or delete or overwrite someone else's work.
+- Always ask before you merge, unless I said full send.
+- Always ask before you release, or delete or overwrite someone else's work.
 
 # Work
 
