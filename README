@@ -3,53 +3,26 @@ sQVe dotfiles
 Setup
 =====
 
-Clone the repository at ~/.dotfiles on each host, then link the files that
-links.conf names for that host. The tool needs Node.js 24 or later.
-It links below a top folder in HOME, such as ~/.config, only when that
-folder exists, so create the top folders the host's lines use first. These
-are shredder's.
+Needs Node.js 24 or later. links.conf decides what each host links. Create the
+top folders your host uses first. For shredder:
 
-    sudo pacman -S --needed git nodejs
     git clone https://github.com/sQVe/dotfiles.git ~/.dotfiles
-    mkdir -p ~/.config ~/.local ~/dev
+    mkdir -p ~/.claude ~/.codex ~/.codex_work ~/.config ~/.gemini ~/.local ~/dev
     mkdir -m 700 ~/.gnupg
-    ~/.dotfiles/tools/dotfiles/dotfiles.ts link --dry-run
     ~/.dotfiles/tools/dotfiles/dotfiles.ts link
 
-When a real file is in the way, the tool copies its content into the
-repository and replaces the file with the link. Review the result with git
-diff, then commit it or restore the old version.
+After setup, run dotfiles status to see problems and dotfiles link to fix them.
+If a real file is in the way, dotfiles link moves its content into the
+repository. Check git diff, then commit or restore.
 
-The tool refuses to overwrite a repository file with changes that are not
-staged or committed, and to replace a real folder or a link that points
-outside the repository. It then reports the conflict and changes nothing.
+Agents
+======
 
-Run dotfiles status to see missing, stale and conflicting links. After
-changing the tool, run pnpm install, pnpm check and pnpm test in
-tools/dotfiles.
+All agents share config/agents/preferences.md. Keep its always_on header for
+Antigravity.
 
-Codex skill descriptions
-========================
+Run once per host for both profiles so Codex shows skill descriptions:
 
-On shredder and bullerbyn, show skill descriptions so Codex can choose
-Sakto skills from a request. Run this on each host for both profiles.
-
-    for profile in "$HOME/.codex" "$HOME/.codex_work"; do
-        echo "$profile"
+    for profile in ~/.codex ~/.codex_work; do
         CODEX_HOME="$profile" codex features disable omit_skill_descriptions
-        CODEX_HOME="$profile" codex features list | grep omit_skill_descriptions
     done
-
-Check that both rows end in false. Start new Codex sessions to load the
-descriptions. Each profile keeps its own config.toml.
-
-Agent preferences
-=================
-
-config/agents/preferences.md holds the personal rules every agent loads.
-links.conf links it for each account. On shredder the Claude work account
-reaches it through the personal rules folder, so it needs no line.
-
-Keep the always_on header for Antigravity. Edit the shared file once,
-commit and push it, then run git -C ~/.dotfiles pull --ff-only on the
-other host. Start fresh sessions to load the updated preferences.
