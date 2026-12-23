@@ -1,6 +1,0 @@
-[Unit]
-Description=Random wallpaper
-
-[Service]
-Type=oneshot
-ExecStart=random-wallpaper
