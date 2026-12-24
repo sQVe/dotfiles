@@ -7,7 +7,8 @@ Needs Node.js 24 or later. links.conf decides what each host links. Create the
 top folders your host uses first. For shredder:
 
     git clone https://github.com/sQVe/dotfiles.git ~/.dotfiles
-    mkdir -p ~/.claude ~/.codex ~/.codex_work ~/.config ~/.gemini ~/.local ~/dev
+    mkdir -p ~/.claude ~/.claude_work ~/.codex ~/.codex_work ~/.config
+    mkdir -p ~/.gemini ~/.local ~/dev
     mkdir -m 700 ~/.gnupg
     ~/.dotfiles/tools/dotfiles/dotfiles.ts link
 
