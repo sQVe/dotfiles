@@ -1,0 +1,29 @@
+{
+  "syncClaudeAiSkills": false,
+  "env": {
+    "CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION": "true"
+  },
+  "attribution": {
+    "commit": "",
+    "pr": ""
+  },
+  "includeCoAuthoredBy": false,
+  "skillOverrides": {
+    "plugin-authoring": "off"
+  },
+  "disableBundledSkills": true,
+  "enabledPlugins": {
+    "cc-safety-net@cc-marketplace": true
+  },
+  "extraKnownMarketplaces": {
+    "cc-marketplace": {
+      "source": {
+        "source": "github",
+        "repo": "kenryu42/cc-marketplace"
+      }
+    }
+  },
+  "theme": "light",
+  "verbose": true,
+  "preferredNotifChannel": "kitty"
+}
