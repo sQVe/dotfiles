@@ -11,7 +11,7 @@ fi
 builds_root="${data_home}/builds"
 built_packages="${builds_root}/tarballs"
 package_sources="${builds_root}/source-files"
-source_max_age_days=90
+source_max_age_days=14
 npm_cache="${HOME}/.config/npm"
 
 log() {

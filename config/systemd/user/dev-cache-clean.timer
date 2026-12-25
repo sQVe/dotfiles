@@ -2,7 +2,7 @@
 Description=Trim AUR build output and package manager caches timer
 
 [Timer]
-OnCalendar=monthly
+OnCalendar=weekly
 Persistent=true
 RandomizedDelaySec=1h
 
