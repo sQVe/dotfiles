@@ -5,3 +5,5 @@ Description=Warn when the root file system is nearly full
 Type=oneshot
 ExecStart=/usr/bin/bash %h/.config/systemd/user/disk-space-alert.sh
 SyslogIdentifier=disk-space-alert
+Nice=19
+IOSchedulingClass=idle

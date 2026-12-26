@@ -36,6 +36,22 @@ if ((free_percent >= minimum_free_percent)); then
   exit 0
 fi
 
-printf 'low disk space: %s free (%s%%)\n' "${free_size}" "${free_percent}"
+# Prints the three largest folders among those that are easiest to clear. A scan that was cut off
+# could miss the largest one, so it prints nothing.
+largest_folders() {
+  local sizes
+
+  sizes=$(
+    find /tmp /var/tmp "${HOME}/.cache" "${HOME}/.local/share/Trash/files" \
+      -mindepth 1 -maxdepth 1 -type d -print0 2> /dev/null \
+      | timeout 10m xargs -0 -r du -sxm -- 2> /dev/null
+  ) || (($? != 124)) || return 0
+
+  sort -rn <<< "${sizes}" | awk -F '\t' 'NR <= 3 { printf "%.0fG %s\n", $1 / 1024, $2 }'
+}
+
+folders=$(largest_folders) || folders=""
+
+printf 'low disk space: %s free (%s%%)\n%s\n' "${free_size}" "${free_percent}" "${folders}"
 notify-send --urgency=critical --app-name="Disk space" \
-  "Low disk space" "${free_size} free on / (${free_percent}%)"
+  "Low disk space" "${free_size} free on / (${free_percent}%)"$'\n'"${folders}"

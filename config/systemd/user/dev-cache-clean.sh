@@ -138,6 +138,7 @@ fi
 
 run_step "bun cache" bun pm cache rm
 run_step "go module cache" go clean -modcache
+run_step "pnpm store" pnpm store prune
 
 if [[ -d ${npm_cache} ]]; then
   run_step "npm cache" remove_npm_cache
