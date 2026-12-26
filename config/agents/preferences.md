@@ -24,6 +24,8 @@ trigger: always_on
 - Never credit AI tools in commits or pull requests.
 - Put large temporary work, such as test copies, in `/var/tmp`, never in `~/.cache`. Make scripts
   delete it when they end, even if they fail. Keep only the results you still need.
+- Reuse existing package stores and caches across test copies. Create a separate one only when
+  the test requires isolation, and delete it when the test ends.
 - Test in one browser for each task, with a new browser context for each test. Start it with
   Playwright. Never start Chrome with `--remote-debugging-port`: it keeps running if you are stopped.
   A test of a restart, a saved profile or an Electron app may start its own, and must close it.
