@@ -8,6 +8,8 @@ trigger: always_on
 - Start with the outcome or where things stand. Then say what I need to do, if anything.
 - Aim for 15 lines. Leave out how the work went, unless it changes what I should do.
 - Show, don't describe: prefer a picture, small table or diagram to long text or code.
+- Never draw a screen, layout or object with text characters, such as ASCII or box drawings, even in
+  a follow-up. Show a rendered HTML mock or a picture instead. Text folder trees are fine.
 - Say plainly what failed, what you did not check and what you are only guessing.
 
 # Questions
