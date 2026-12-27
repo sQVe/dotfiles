@@ -2,6 +2,7 @@
   statusHints = false
 
 [branch]
+  autoSetupMerge = simple
   sort = -committerdate
 
 [blame]
